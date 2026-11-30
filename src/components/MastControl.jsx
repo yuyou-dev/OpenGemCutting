@@ -94,6 +94,7 @@ export function MastControl({
       </div>
 
       <ConstructionPanel
+        angleLocked={angleLocked}
         construction={construction} nextJumpCandidate={nextJumpCandidate} canUseMeetJump={canUseMeetJump}
         canJumpPrevious={canJumpPrevious} canJumpNext={canJumpNext} canPickMeetTarget={canPickMeetTarget} canLockMeet={canLockMeet}
         canCancelConstructionTool={canCancelConstructionTool} onJump={onJump} onStartMeetPick={onStartMeetPick}
@@ -113,6 +114,7 @@ export function MastControl({
  * by the ordinary cut's mast and by a ring tool's placement (its primary facet).
  */
 export function ConstructionPanel({
+  angleLocked = false,
   construction = null,
   nextJumpCandidate = null,
   canUseMeetJump = false,
@@ -228,8 +230,8 @@ export function ConstructionPanel({
           : meet?.status === "destructive" ? t("当前轨道会覆盖已有面；保存前仍会检查完整重复与镜像的影响。")
             : meet && meet.status !== "valid" ? meet.message || t("约束无法求解，请调整分度或解除目标后重选。")
           : candidate ? t("{0} · 预览后锁定 {1}，才建立约束。", [t(candidateLabel), candidateSlot])
-            : secondTarget ? t("行业角与深度由 A / B 联合求解；解除 B 后保留单 Meet。")
-              : meet ? t("深度由 A 自动求解。可浏览或选择第二点 B，联合求解行业角。")
+            : secondTarget ? t(angleLocked ? "0° 水平共面双 Meet 已锁定；解除 B 后保留单 Meet。" : "行业角与深度由 A / B 联合求解；解除 B 后保留单 Meet。")
+              : meet ? t(angleLocked ? "深度由 A 自动求解。可浏览或选择第二点 B，校验双点水平共面。" : "深度由 A 自动求解。可浏览或选择第二点 B，联合求解行业角。")
                 : canCancelConstructionTool ? t("仅拾取前序施工实体上可见的顶点或棱；Esc 退出选择。")
                   : t("J / Shift+J 浏览交点，V 选择顶点，M 锁定 A。"))}
       </p>

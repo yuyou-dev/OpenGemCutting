@@ -112,32 +112,84 @@ export function resolveDraftGeometry(draft, region, stock) {
 
 
 /** `topology` ({ vertices, edges }) may pass the base solid's already enumerated targets. */
-export function solveDraftConstruction({ draft, region, stock, meet, baseSolid, topology }) {
+export function solveDraftConstruction({ draft, region, stock, meet, baseSolid, topology, fixedAngle = false }) {
   const resolutions = [meet.target, meet.secondTarget].filter(Boolean)
     .map((target) => resolvePersistedMeetTarget(target, baseSolid, topology));
   if (resolutions.some((result) => result.status !== MEET_STATUS.VALID)) {
     return { draft, meet: { ...meet, status: MEET_STATUS.STALE, message: "Meet 来源已失效；请重新选择或解除约束。" } };
   }
   const [target, secondTarget] = resolutions.map((result) => result.target);
-  const resolved = resolveDraftGeometry(draft, region, stock);
-  const primary = resolved.facets.find((facet) => normalizeIndex(facet.index, facet.indexTeeth) === normalizeIndex(draft.baseIndex, draft.indexTeeth));
-  if (!primary) return { draft, meet: { ...meet, status: MEET_STATUS.STALE, message: resolved.error || "请选择有效主切面。" } };
+  const isFixedHorizontal = Boolean(fixedAngle || draft.fixedAngle);
+  const effectiveDraft = isFixedHorizontal ? { ...draft, industryAngle: 0 } : draft;
+  const resolved = resolveDraftGeometry(effectiveDraft, region, stock);
+  const primary = resolved.facets.find((facet) => normalizeIndex(facet.index, facet.indexTeeth) === normalizeIndex(effectiveDraft.baseIndex, effectiveDraft.indexTeeth));
+  if (!primary) return { draft: effectiveDraft, meet: { ...meet, status: MEET_STATUS.STALE, message: resolved.error || "请选择有效主切面。" } };
   const solved = secondTarget
-    ? solveDualMeet({ targetA: target, targetB: secondTarget, baseIndex: draft.baseIndex, indexTeeth: draft.indexTeeth, region, stock })
+    ? solveDualMeet({
+        targetA: target, targetB: secondTarget, baseIndex: effectiveDraft.baseIndex,
+        indexTeeth: effectiveDraft.indexTeeth, region, stock, fixedAngle: isFixedHorizontal,
+      })
     : solveVertexMeet({ normal: primary.plane.normal, target, stock });
   const messages = {
     "duplicate-points": "A 与 B 重合；请选择不同的第二点。",
     "non-unique-angle": "两点无法确定唯一行业角；请更换第二点或主分度。",
+    "non-coplanar-horizontal": Number.isFinite(solved.heightDelta)
+      ? `两点水平高度不一致（ΔZ = ${solved.heightDelta.toFixed(4)}）；0° 切面保持水平，请选择等高目标点。`
+      : "两点不在同一水平面上；0° 切面保持水平，请选择等高目标点。",
     "angle-out-of-range": "当前主分度下的双 Meet 超出部位角度范围。",
     "negative-depth": "目标超出当前切面的可达范围；请调整角度或主分度。",
   };
   const valid = solved.status === MEET_STATUS.VALID;
   return {
-    draft: valid ? { ...draft, depth: solved.depth, ...(secondTarget ? { industryAngle: solved.industryAngleDeg } : {}) } : draft,
-    meet: { ...meet, target, ...(secondTarget ? { secondTarget } : {}), status: solved.status,
+    draft: valid ? { ...effectiveDraft, depth: solved.depth, ...(secondTarget ? { industryAngle: solved.industryAngleDeg } : {}) } : effectiveDraft,
+    meet: {
+      ...meet, target, ...(secondTarget ? { secondTarget } : {}), status: solved.status,
       reason: solved.reason, requiredDepth: solved.requiredDepth, residual: solved.residual,
-      message: valid ? "" : messages[solved.reason] || "目标不可达；请调整自由参数或重新选择。" },
+      ...(Number.isFinite(solved.heightDelta) ? { heightDelta: solved.heightDelta } : {}),
+      message: valid ? "" : messages[solved.reason] || "目标不可达；请调整自由参数或重新选择。",
+    },
   };
+}
+
+/** Format a Meet target's source facets with tier code and display index(es), e.g. `C3:06/18 × C4:12`. */
+export function formatMeetTargetSource(target, facets = [], operations = [], fallback = "毛坯") {
+  if (!target) return fallback;
+  const facetById = new Map(facets.map((facet) => [facet.id, facet]));
+  const operationOrder = new Map(operations.map((operation, order) => [operation.id, order]));
+  const labelById = new Map(operations.map((operation) => [operation.id, operation.label?.split(/\s+/)[0] ?? operation.id]));
+  for (const facet of facets) {
+    if (!labelById.has(facet.patternId)) {
+      labelById.set(facet.patternId, (facet.label || facet.patternId).split(/\s+/)[0]);
+    }
+  }
+  const byOperation = new Map();
+  for (const faceId of target.sourceFaceIds ?? []) {
+    const facet = facetById.get(faceId);
+    if (!facet) continue;
+    const list = byOperation.get(facet.patternId) ?? [];
+    list.push(facet);
+    byOperation.set(facet.patternId, list);
+  }
+  if (byOperation.size > 0) {
+    const orderedIds = [...byOperation.keys()].sort((left, right) => {
+      const rankL = operationOrder.get(left) ?? Number.MAX_SAFE_INTEGER;
+      const rankR = operationOrder.get(right) ?? Number.MAX_SAFE_INTEGER;
+      return rankL - rankR || (left < right ? -1 : left > right ? 1 : 0);
+    });
+    return orderedIds.map((patternId) => {
+      const tierCode = labelById.get(patternId) ?? patternId;
+      const items = byOperation.get(patternId);
+      const indices = [...new Set(items.map((facet) => {
+        const value = displayIndex(facet.index, facet.indexTeeth ?? 96);
+        return Number.isInteger(value) ? String(value).padStart(2, "0") : String(Number(value.toFixed(4)));
+      }))].sort((a, b) => Number(a) - Number(b));
+      return `${tierCode}:${indices.join("/")}`;
+    }).join(" × ");
+  }
+  const opLabels = (target.sourceOperationIds ?? [])
+    .filter((id) => !["rough-cube", "rough-mesh"].includes(id))
+    .map((id) => labelById.get(id) ?? id);
+  return opLabels.length ? opLabels.join(" × ") : fallback;
 }
 
 export function snapshotMeetTarget(target) {

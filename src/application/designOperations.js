@@ -97,7 +97,17 @@ export function preparePatternCommit(
   const nextFacets = editingPatternId
     ? replacePatternFacets(document.facets, editingPatternId, facets)
     : [...document.facets, ...facets];
-  const nextDocument = normalizeDocumentSchema({ ...document, facets: nextFacets });
+  const hasCrownHorizontal = nextFacets.some((f) => f.metadata?.operationType === 'table' || (f.region === 'crown' && Math.abs(f.industryAngleDeg) <= 1e-9));
+  let nextMetadata = document.metadata;
+  if (hasCrownHorizontal && document.metadata?.tableRemoved) {
+    const { tableRemoved: _removed, ...restMetadata } = document.metadata;
+    nextMetadata = restMetadata;
+  }
+  const nextDocument = normalizeDocumentSchema({
+    ...document,
+    ...(nextMetadata !== document.metadata ? { metadata: nextMetadata } : {}),
+    facets: nextFacets,
+  });
   // Replacing a layer preserves its original sequence position, including on concave mesh stock.
   const solid = solveDocument(nextDocument);
   const effective = new Set(summarizeEffectiveFacets(evaluatePlanarDocument(nextDocument)).effectiveFacetIds);
@@ -108,9 +118,15 @@ export function preparePatternCommit(
     solid,
     impact,
     policy,
-    command: editingPatternId
-      ? createReplacePatternCommand(editingPatternId, facets)
-      : createAddFacetsCommand(facets),
+    command: nextMetadata !== document.metadata
+      ? createReplaceDocumentCommand(nextDocument, {
+        description: editingPatternId
+          ? `更新 ${facets[0]?.label ?? editingPatternId}`
+          : `添加 ${facets[0]?.label ?? '切面'}`,
+      })
+      : editingPatternId
+        ? createReplacePatternCommand(editingPatternId, facets)
+        : createAddFacetsCommand(facets),
   };
 }
 
@@ -220,13 +236,18 @@ function constructCut(document, operation) {
   if (draft.indexTeeth !== document.indexGear.teeth)
     throw designError('INDEX_GEAR_MISMATCH', '平面切割必须使用项目分度盘。');
   const table = first?.metadata?.operationType === 'table';
+  const fixedHorizontal = Boolean(
+    table
+    || first?.metadata?.fixedAngle
+    || (operation.draft?.industryAngle === 0 && draft.repeat === 1 && draft.mirrorOffset === 0 && draft.patternMode === 'symmetric' && !draft.ring && !draft.grid && !draft.composite),
+  );
   if (
     (table &&
       (draft.industryAngle !== 0 ||
         draft.baseIndex !== baseDraft.baseIndex ||
         draft.repeat !== 1 ||
         draft.mirrorOffset !== 0 ||
-        draft.patternMode !== 'symmetric')) ||
+        draft.patternMode !== baseDraft.patternMode)) ||
     (region === 'girdle' && draft.industryAngle !== 90)
   )
     throw designError(
@@ -237,8 +258,8 @@ function constructCut(document, operation) {
     ? null
     : (first?.metadata?.construction ?? null);
   if (operation.meet?.a || meet) {
-    if (table || region === 'girdle')
-      throw designError('MEET_UNAVAILABLE', '固定台面和腰部不支持 Meet。');
+    if (region === 'girdle')
+      throw designError('MEET_UNAVAILABLE', '腰部不支持 Meet。');
     const prefix = constructionPrefix(
       document,
       first ? operation.patternId : null,
@@ -262,6 +283,7 @@ function constructCut(document, operation) {
       stock: getCuttingReference(document),
       meet,
       baseSolid: prefix,
+      fixedAngle: fixedHorizontal,
     });
     if (solved.meet.status !== 'valid')
       throw designError('MEET_UNREACHABLE', solved.meet.message, solved.meet);
@@ -270,10 +292,14 @@ function constructCut(document, operation) {
   }
   const resolved = resolveDraftGeometry(draft, region, getCuttingReference(document));
   if (resolved.error) throw designError('INVALID_CUT', resolved.error);
+  const newTableCut = !first && region === 'crown' && draft.industryAngle === 0
+    && draft.repeat === 1 && draft.mirrorOffset === 0 && draft.patternMode === 'symmetric'
+    && !draft.ring && !draft.grid && !draft.composite;
   const metadata = layerEditMetadata({
     previous: first?.metadata, patternMode: draft.patternMode, indexTeeth: draft.indexTeeth,
     baseIndex: draft.grid || draft.composite ? gridPrimaryIndex(resolved.facets, draft.baseIndex, draft.indexTeeth) : draft.baseIndex,
-    facets: resolved.facets, preform: table || region === 'girdle' ? undefined : draft.preform, ring: draft.ring, meet,
+    facets: resolved.facets, table: table || newTableCut,
+    preform: region === 'girdle' ? undefined : draft.preform, ring: draft.ring, meet,
     grid: draft.grid ? { grid: draft.grid, edgeAngle: draft.industryAngle, depth: draft.depth, rotation: draft.baseIndex } : null,
     composite: draft.composite ? { composite: draft.composite, angle: draft.industryAngle, depth: draft.depth, rotation: draft.baseIndex } : null,
   });
@@ -521,9 +547,27 @@ export const DESIGN_OPERATION_TABLE = Object.freeze({
     return { document: prepareParameterGroupReplacement(document, operation.parameterGroup).document, change: { kind: operation.kind, group: operation.parameterGroup.group } };
   },
   remove(document, operation) {
-    const facets = requirePattern(document, operation.patternId);
-    if (facets[0].metadata?.operationType === 'table') throw designError('TABLE_PROTECTED', '固定台面不能删除。');
-    return { document: { ...document, facets: document.facets.filter((f) => f.patternId !== operation.patternId) }, change: { kind: operation.kind, patternId: operation.patternId } };
+    const removed = requirePattern(document, operation.patternId);
+    const facets = document.facets.filter((f) => f.patternId !== operation.patternId);
+    if (document.stock.kind !== 'mesh' && facets.length === 0) {
+      throw designError('EMPTY_SOLID', '不能删除最后一个切割层；工作台至少需保留一个有效工序。');
+    }
+    const removedCrownHorizontal = removed[0]?.metadata?.operationType === 'table'
+      || (removed[0]?.region === 'crown' && Math.abs(removed[0]?.industryAngleDeg) <= 1e-9);
+    const stillHasCrownHorizontal = facets.some((f) => f.metadata?.operationType === 'table'
+      || (f.region === 'crown' && Math.abs(f.industryAngleDeg) <= 1e-9));
+    const markRemoved = document.stock.kind !== 'mesh' && document.schemaVersion < 3
+      && removedCrownHorizontal && !stillHasCrownHorizontal;
+    const next = {
+      ...document,
+      ...(markRemoved ? { metadata: { ...document.metadata, tableRemoved: true } } : {}),
+      facets,
+    };
+    const solid = solveDocument(next);
+    if (!solid.vertices.length || measurePolyhedron(solid).volume <= 1e-10) {
+      throw designError('EMPTY_SOLID', '删除该层后无法保留非零实体。');
+    }
+    return { document: next, change: { kind: operation.kind, patternId: operation.patternId } };
   },
   rename(document, operation) {
     requirePattern(document, operation.patternId);
@@ -534,8 +578,6 @@ export const DESIGN_OPERATION_TABLE = Object.freeze({
     const groups = groupFacets(document);
     if (operation.order?.length !== groups.length || new Set(operation.order).size !== groups.length || operation.order.some((id) => !groups.some((g) => g.id === id)))
       throw designError('INVALID_ORDER', '顺序必须恰好包含全部图层各一次。');
-    const table = groups.find((g) => g.facets[0].metadata?.operationType === 'table');
-    if (table && operation.order[0] !== table.id) throw designError('TABLE_PROTECTED', '固定台面必须保持首层。');
     return { document: { ...document, facets: operation.order.flatMap((id) => groups.find((g) => g.id === id).facets) }, change: { kind: operation.kind } };
   },
 });

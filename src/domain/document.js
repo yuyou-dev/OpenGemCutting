@@ -30,8 +30,10 @@ function tableFacets(stock, indexTeeth = 96) {
 }
 
 export function ensureTableFacet(document) {
-  if (document.stock.kind === "mesh" || document.schemaVersion >= 3) return document;
-  if (document.facets.some((facet) => facet.patternId === TABLE_PATTERN_ID || facet.metadata?.operationType === "table")) {
+  if (document.stock.kind === "mesh" || document.schemaVersion >= 3 || document.metadata?.tableRemoved) return document;
+  if (document.facets.some((facet) => facet.patternId === TABLE_PATTERN_ID
+    || facet.metadata?.operationType === "table"
+    || (facet.region === "crown" && Math.abs(facet.industryAngleDeg) <= 1e-9))) {
     return document;
   }
   return { ...document, facets: [...tableFacets(document.stock), ...document.facets] };

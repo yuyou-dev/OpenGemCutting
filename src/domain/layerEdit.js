@@ -9,7 +9,7 @@ const direction = facet => normalizeIndex(facet.index, facet.indexTeeth ?? 96) /
 // metadata belongs to its original face, just like an opaque extension.
 const LAYER_METADATA = new Set([
   'createdAt', 'updatedAt', 'patternMode', 'primaryIndex', 'integerIndexOnly',
-  'preform', 'construction', 'ring', 'grid', 'composite',
+  'operationType', 'fixedAngle', 'preform', 'construction', 'ring', 'grid', 'composite',
 ]);
 const owned = (metadata = {}) => Object.fromEntries(Object.entries(metadata)
   .filter(([key]) => !LAYER_METADATA.has(key) && key !== 'gridCell' && key !== 'compositeCell')
@@ -22,7 +22,7 @@ export function layerMetadataOf(metadata = {}) {
  * Layer-level metadata for a committed CUT edit, shared by the editor and MCP.
  * `meet` is the solved construction (target / secondTarget) or null.
  */
-export function layerEditMetadata({ previous, patternMode, baseIndex, indexTeeth, facets, preform, ring, grid, composite, meet, now = new Date().toISOString() }) {
+export function layerEditMetadata({ previous, patternMode, baseIndex, indexTeeth, facets, table = false, fixedAngle, preform, ring, grid, composite, meet, now = new Date().toISOString() }) {
   const metadata = {
     ...layerMetadataOf(previous),
     createdAt: previous?.createdAt || now,
@@ -32,6 +32,13 @@ export function layerEditMetadata({ previous, patternMode, baseIndex, indexTeeth
     primaryIndex: normalizeIndex(baseIndex, indexTeeth),
     integerIndexOnly: facets.every(facet => Number.isInteger(facet.index)),
   };
+  if (table || previous?.operationType === 'table') {
+    metadata.operationType = 'table';
+    metadata.fixedAngle = true;
+  } else if (fixedAngle !== undefined) {
+    if (fixedAngle) metadata.fixedAngle = true;
+    else delete metadata.fixedAngle;
+  }
   // Cell identities belong to single facets; facetsAfterLayerEdit restores each one.
   delete metadata.gridCell;
   delete metadata.compositeCell;

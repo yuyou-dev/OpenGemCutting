@@ -108,9 +108,12 @@ test('edits keep original sequence and table constraints, empty CUTs are blocked
       ]),
     /结构约束/,
   );
+  const removedTable = planDesign(initial, [{ kind: 'remove', patternId: 'table-facet' }]).document;
+  assert.equal(removedTable.facets.some((f) => f.patternId === 'table-facet'), false);
+  const remainingLayerId = removedTable.facets[0].patternId;
   assert.throws(
-    () => planDesign(initial, [{ kind: 'remove', patternId: 'table-facet' }]),
-    /台面/,
+    () => planDesign(removedTable, [{ kind: 'remove', patternId: remainingLayerId }]),
+    { code: 'EMPTY_SOLID' },
   );
   const withCut = planDesign(initial, [cut]).document;
   const edited = planDesign(withCut, [
@@ -122,7 +125,7 @@ test('edits keep original sequence and table constraints, empty CUTs are blocked
   );
 });
 
-test('table direction cannot erase structural protection; depth edits preserve identity through JSON and undo', () => {
+test('table direction cannot erase horizontal 0° constraint; depth edits and removal preserve undo and JSON fidelity', () => {
   const initial = createWorkbenchDocument('table protection');
   const before = exportFacetingJSON(initial);
   for (const baseIndex of [24, 96, 0.5]) {
@@ -139,7 +142,8 @@ test('table direction cannot erase structural protection; depth edits preserve i
   const table = restored.facets.find(facet => facet.patternId === 'table-facet');
   assert.equal(table.id, initial.facets.find(facet => facet.patternId === 'table-facet').id);
   assert.equal(table.metadata.operationType, 'table');
-  assert.throws(() => planDesign(restored, [{ kind: 'remove', patternId: 'table-facet' }]), { code: 'TABLE_PROTECTED' });
+  const afterRemove = planDesign(restored, [{ kind: 'remove', patternId: 'table-facet' }]).document;
+  assert.equal(afterRemove.facets.some(facet => facet.patternId === 'table-facet'), false);
 });
 test('real mesh retains immutable stock and counts a multi-piece plane once', () => {
   const initial = createPresetStockDocument(

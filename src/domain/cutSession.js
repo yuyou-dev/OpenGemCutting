@@ -223,28 +223,46 @@ export const CUT_SESSION_TABLE = Object.freeze({
 
 export function createCutSession(mode = CUT_SESSION_MODE.IDLE, payload = {}) {
   if (mode === CUT_SESSION_MODE.CREATE) {
-    const region = payload.region ?? "crown";
+    const lockedLayer = Boolean(payload.lockedLayer);
+    const region = lockedLayer ? "crown" : (payload.region ?? "crown");
+    const base = defaultDraftForRegion(region, draftForIndexGear(payload.baseDraft, payload.indexTeeth));
     return {
       mode,
       region,
+      ...(lockedLayer ? { lockedLayer: true } : {}),
       dirty: true,
-      draft: defaultDraftForRegion(region, draftForIndexGear(payload.baseDraft, payload.indexTeeth)),
+      draft: lockedLayer ? {
+        ...base,
+        industryAngle: 0,
+        depth: Number.isFinite(payload.depth) ? Math.max(0, payload.depth) : base.depth,
+        baseIndex: 0,
+        repeat: 1,
+        mirrorOffset: 0,
+        patternMode: "symmetric",
+        ring: null,
+        grid: null,
+        composite: null,
+        preform: false,
+        fixedAngle: true,
+      } : base,
       construction: normalizeConstruction(payload.construction),
     };
   }
   if (mode === CUT_SESSION_MODE.EDIT) {
     const region = payload.region ?? "crown";
+    const lockedLayer = Boolean(payload.lockedLayer);
     return {
       mode,
       region,
       patternId: payload.patternId,
-      lockedLayer: Boolean(payload.lockedLayer),
+      lockedLayer,
       // The tool the saved layer was cut with; editing keeps it (another tool is a new layer).
       savedTool: draftToolId(payload.draft),
       dirty: false,
       draft: {
         ...(payload.draft ?? defaultDraftForRegion(region)),
-        preform: region !== "girdle" && !payload.lockedLayer && Boolean(payload.draft?.preform),
+        ...(lockedLayer ? { industryAngle: 0, fixedAngle: true } : {}),
+        preform: region !== "girdle" && Boolean(payload.draft?.preform),
       },
       construction: normalizeConstruction(payload.construction),
     };
@@ -349,7 +367,12 @@ export function cutSessionReducer(session, event) {
         ? { ...session, draft: draftForIndexGear(session.draft, event.indexTeeth) } : session;
     case CUT_SESSION_EVENT.START_CREATE:
       return CUT_SESSION_TABLE[session.mode].showNewButton
-        ? createCutSession(CUT_SESSION_MODE.CREATE, { region: event.region, baseDraft: draftForIndexGear(session.draft, event.indexTeeth) })
+        ? createCutSession(CUT_SESSION_MODE.CREATE, {
+          region: event.lockedLayer ? "crown" : event.region,
+          lockedLayer: Boolean(event.lockedLayer),
+          depth: event.depth,
+          baseDraft: draftForIndexGear(session.draft, event.indexTeeth),
+        })
         : session;
     case CUT_SESSION_EVENT.CHANGE_REGION:
       if (!CUT_SESSION_TABLE[session.mode].canChangeRegion) return session;
@@ -387,7 +410,17 @@ export function cutSessionReducer(session, event) {
       if (nextTool && (session.lockedLayer || (session.savedTool && nextTool !== session.savedTool))) return session;
       delete patch.indexTeeth; // A wheel change belongs to the idle parameter-group event.
       if (session.region === "girdle" && "industryAngle" in patch) patch.industryAngle = 90;
-      if (session.lockedLayer && "industryAngle" in patch) patch.industryAngle = 0;
+      if (session.lockedLayer) {
+        if ("industryAngle" in patch) patch.industryAngle = 0;
+        patch.fixedAngle = true;
+        if (!event.constructionResult) {
+          delete patch.repeat;
+          delete patch.mirrorOffset;
+          delete patch.patternMode;
+          delete patch.customIndices;
+          delete patch.baseIndex;
+        }
+      }
       if (!resolveCutSession(session).canMarkPreform) delete patch.preform;
       if (session.construction.meet) {
         if (!hasCustomPrimary({ ...session.draft, ...patch })) return session;
@@ -520,7 +553,6 @@ export function resolveCutSession(session, { jumpCandidates = [] } = {}) {
   const construction = normalizeConstruction(session.construction);
   const inDraftSession = creating || editing;
   const canUseMeetJump = inDraftSession
-    && !session.lockedLayer
     && (session.region === "crown" || session.region === "pavilion")
     && ["symmetric", "arbitrary"].includes(session.draft?.patternMode)
     && hasCustomPrimary(session.draft);
@@ -540,6 +572,7 @@ export function resolveCutSession(session, { jumpCandidates = [] } = {}) {
     currentDepth: session.draft?.depth ?? 0,
     ...(construction.meet ? { currentAngle: session.draft?.industryAngle ?? 0 } : {}),
     currentKey: construction.candidate?.key,
+    fixedAngle: Boolean(session.lockedLayer || session.draft?.fixedAngle),
   };
   const hasDoubleMeet = Boolean(construction.meet?.secondTarget);
   const canNavigateJump = canUseMeetJump && !hasDoubleMeet && meetValid;
@@ -564,8 +597,8 @@ export function resolveCutSession(session, { jumpCandidates = [] } = {}) {
     canClearMeetB: inDraftSession && hasDoubleMeet,
     canEditEdgeRatio: canUseMeetJump && !hasDoubleMeet
       && Boolean(construction.candidate?.edge || construction.candidate?.target?.kind === "edge-point"),
-    canMarkPreform: inDraftSession && !session.lockedLayer && session.region !== "girdle",
-    canSwitchTool: creating || (editing && !session.lockedLayer && !session.savedTool),
+    canMarkPreform: inDraftSession && session.region !== "girdle",
+    canSwitchTool: !session.lockedLayer && (creating || (editing && !session.savedTool)),
     canCancelConstructionTool: inDraftSession && (construction.tool !== "none" || Boolean(construction.returnDraft)),
     depthEditable: inDraftSession && !construction.meet,
     angleEditable: inDraftSession && !session.lockedLayer && session.region !== "girdle" && !hasDoubleMeet,

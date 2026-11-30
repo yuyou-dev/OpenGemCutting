@@ -73,9 +73,9 @@ export const CONCEPTS = Object.freeze([
   { id: "meshStock", label: "导入的晶体毛坯", hint: "从三维扫描或模型导入的原石",
     support: { json: "keep", asc: "block", gem: "lose", gcs: "block" },
     notes: { asc: "不能转换", gcs: "不能转换" }, codes: { block: ["MESH_STOCK_UNSUPPORTED"] } },
-  { id: "tableless", label: "没有唯一台面", hint: "无台面或有多个水平面的设计", condition: true,
+  { id: "tableless", label: "缺少水平台面", hint: "没有 0° 水平台面的设计", condition: true,
     support: { json: "block", asc: "keep", gem: "keep", gcs: "keep" },
-    notes: { json: "工作台需要唯一固定台面，可直接转换为 ASC 或 GCS" }, codes: { block: ["MISSING_TABLE", "AMBIGUOUS_TABLE"] } },
+    notes: { json: "工作台需要至少一个 0° 台面，可直接转换为 ASC 或 GCS" }, codes: { block: ["MISSING_TABLE"] } },
   { id: "open", label: "未闭合的形状", hint: "切面没有把宝石完全包住", condition: true,
     support: { json: "keep", asc: "keep", gem: "keep", gcs: "block" },
     notes: { gcs: "不能可靠转换" }, codes: { block: ["GCS_OPEN_DESIGN"] } },
@@ -122,7 +122,7 @@ export function presentConcepts(design, facts = {}) {
   if (facts.roughStock) present.set("roughStock", "有");
   if (facts.concave) present.set("concave", `${facts.concave} 处`);
   if (facts.meshStock) present.set("meshStock", "有");
-  if (design && tiers.filter((tier) => tier.region === "crown" && Math.abs(tier.angle) <= 1e-9).length !== 1) present.set("tableless", "是");
+  if (design && tiers.filter((tier) => tier.region === "crown" && Math.abs(tier.angle) <= 1e-9).length === 0) present.set("tableless", "是");
   if (facts.open) present.set("open", "是");
   return present;
 }

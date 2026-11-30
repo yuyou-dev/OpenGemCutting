@@ -18,6 +18,7 @@ export const JUMP_CLASSIFICATION = Object.freeze({
 
 const DEFAULT_TOLERANCE = 1e-8;
 const SIGNATURE_PRECISION = 1e-9;
+export const HORIZONTAL_COPLANAR_TOLERANCE = 1e-6;
 
 function coordinates(value) {
   return Array.isArray(value)
@@ -192,17 +193,43 @@ export function solveVertexMeet({ normal: rawNormal, target, stock, tolerance = 
   };
 }
 
-/** Two points constrain angle and depth while the machine azimuth stays fixed. */
+/** Two points constrain angle and depth while the machine azimuth stays fixed; fixed 0° cuts stay horizontal and verify coplanarity. */
 export function solveDualMeet({
-  targetA, targetB, baseIndex, indexTeeth = 96, region, stock, tolerance = DEFAULT_TOLERANCE,
+  targetA, targetB, baseIndex, indexTeeth = 96, region, stock,
+  fixedAngle = false, tolerance = DEFAULT_TOLERANCE, coplanarTolerance = HORIZONTAL_COPLANAR_TOLERANCE,
 }) {
   if (region !== "crown" && region !== "pavilion") {
     throw new RangeError("dual Meet requires crown or pavilion");
   }
-  const radial = facetNormal(baseIndex, 0, indexTeeth);
   const start = coordinates(targetA.fallbackWorldPoint ?? targetA.point ?? targetA);
   const end = coordinates(targetB.fallbackWorldPoint ?? targetB.point ?? targetB);
   const delta = { x: end.x - start.x, y: end.y - start.y, z: end.z - start.z };
+  if (fixedAngle) {
+    const normal = facetNormal(baseIndex, industryAngleToBetaDeg(region, 0), indexTeeth);
+    const heightDelta = Math.abs(delta.z);
+    if (Math.hypot(delta.x, delta.y, delta.z) <= tolerance) {
+      return {
+        status: MEET_STATUS.UNREACHABLE, reason: "duplicate-points", heightDelta: 0,
+        industryAngleDeg: 0, requiredDepth: null, depth: null, residuals: null, normal, offset: null,
+      };
+    }
+    if (heightDelta > coplanarTolerance) {
+      return {
+        status: MEET_STATUS.UNREACHABLE, reason: "non-coplanar-horizontal", heightDelta,
+        industryAngleDeg: 0, requiredDepth: null, depth: null, residuals: [0, delta.z], normal, offset: null,
+      };
+    }
+    const result = solveVertexMeet({ normal, target: targetA, stock, tolerance });
+    const residualB = dot(normal, end) - result.offset;
+    return {
+      ...result,
+      reason: result.status === MEET_STATUS.VALID ? null : "negative-depth",
+      heightDelta,
+      industryAngleDeg: 0,
+      residuals: [result.residual, Math.abs(residualB) <= coplanarTolerance ? 0 : residualB],
+    };
+  }
+  const radial = facetNormal(baseIndex, 0, indexTeeth);
   const failure = (reason) => ({
     status: MEET_STATUS.UNREACHABLE, reason, industryAngleDeg: null,
     requiredDepth: null, depth: null, residuals: null, normal: null, offset: null,
@@ -401,22 +428,30 @@ export function generateDualJumpCandidates({
   indexTeeth = 96,
   region,
   stock,
+  fixedAngle = false,
   targets = enumerateTopologyVertices(baseSolid),
   tolerance = DEFAULT_TOLERANCE,
+  coplanarTolerance = HORIZONTAL_COPLANAR_TOLERANCE,
 }) {
   const solved = targets.map((target) => ({
     target,
-    ...solveDualMeet({ targetA, targetB: target, baseIndex, indexTeeth, region, stock, tolerance }),
+    ...solveDualMeet({
+      targetA, targetB: target, baseIndex, indexTeeth, region, stock, fixedAngle, tolerance, coplanarTolerance,
+    }),
   })).filter((entry) => entry.status === MEET_STATUS.VALID)
     .sort((left, right) => left.industryAngleDeg - right.industryAngleDeg
       || compareText(left.target.topologyKey, right.target.topologyKey));
   const groups = [];
-  for (const entry of solved) {
-    const group = groups.at(-1);
-    if (group && Math.abs(entry.industryAngleDeg - group[0].industryAngleDeg) <= tolerance) {
-      group.push(entry);
-    } else {
-      groups.push([entry]);
+  if (fixedAngle) {
+    for (const entry of solved) groups.push([entry]);
+  } else {
+    for (const entry of solved) {
+      const group = groups.at(-1);
+      if (group && Math.abs(entry.industryAngleDeg - group[0].industryAngleDeg) <= tolerance) {
+        group.push(entry);
+      } else {
+        groups.push([entry]);
+      }
     }
   }
   return groups.map((group, index) => {
@@ -465,6 +500,7 @@ export function adjacentJumpCandidateIndex({
   currentDepth,
   currentAngle,
   currentKey = null,
+  fixedAngle = false,
   direction = 1,
   tolerance = 1e-7,
 }) {
@@ -472,6 +508,9 @@ export function adjacentJumpCandidateIndex({
   if (currentIndex >= 0) {
     const adjacent = currentIndex + (direction < 0 ? -1 : 1);
     return adjacent >= 0 && adjacent < candidates.length ? adjacent : -1;
+  }
+  if (fixedAngle && currentAngle != null) {
+    return direction > 0 && candidates.length > 0 ? 0 : -1;
   }
   const value = currentAngle ?? currentDepth;
   const field = currentAngle == null ? "depth" : "industryAngleDeg";

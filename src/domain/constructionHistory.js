@@ -1,7 +1,9 @@
 import { getCuttingReference } from './faceting.js';
 import { createStockSolid } from "./stockGeometry.js";
 import { clipPolyhedronByPlanes } from "./geometry.js";
-import { MEET_STATUS, enumerateTopologyEdges, enumerateTopologyVertices, resolvePersistedMeetTarget, solveDualMeet } from "./meetJump.js";
+import {
+  HORIZONTAL_COPLANAR_TOLERANCE, MEET_STATUS, enumerateTopologyEdges, enumerateTopologyVertices, resolvePersistedMeetTarget, solveDualMeet,
+} from "./meetJump.js";
 
 const REASONS = {
   "source-hidden": "来源层已隐藏",
@@ -12,6 +14,7 @@ const REASONS = {
   "primary-missing": "主切面已不存在",
   "duplicate-points": "两个约束点重合",
   "non-unique-angle": "两个约束点不能确定唯一角度",
+  "non-coplanar-horizontal": "两个约束点不再处于同一水平面",
   "angle-out-of-range": "双点约束角度超出部位范围",
   "negative-depth": "双点约束需要负深度",
   "plane-mismatch": "已保存切面不再经过约束点",
@@ -57,10 +60,30 @@ export function diagnoseSavedConstruction({ facets, beforeSolid, precedingPatter
   const resolutions = persistedTargets.map((target) => resolvePersistedMeetTarget(target, beforeSolid,
     target.kind === "edge-point" ? { vertices: known.vertices, edges: known.edges } : { vertices: known.vertices }));
   const targets = resolutions.map((resolution) => resolution.target);
+  const fixedAngle = Boolean(facets[0]?.metadata?.fixedAngle || facets[0]?.metadata?.operationType === "table");
+  if (fixedAngle && construction.type === "dual-meet" && targets.length === 2 && targets[0] && targets[1]) {
+    const horizontalCheck = solveDualMeet({
+      region: primary.region, baseIndex: primaryIndex, indexTeeth: primary.indexTeeth ?? 96,
+      targetA: targets[0], targetB: targets[1], stock, fixedAngle: true,
+    });
+    if (horizontalCheck.reason === "non-coplanar-horizontal") {
+      return {
+        status: MEET_STATUS.STALE,
+        reason: "non-coplanar-horizontal",
+        heightDelta: horizontalCheck.heightDelta,
+        message: `两个约束点不再处于同一水平面（ΔZ = ${horizontalCheck.heightDelta.toFixed(4)}）`,
+        targets,
+        primaryIndex,
+      };
+    }
+  }
   const invalid = resolutions.find((resolution) => resolution.status !== MEET_STATUS.VALID);
   if (invalid) return failure(invalid.reason, targets);
   if (construction.type === "dual-meet") {
-    const solved = solveDualMeet({ region: primary.region, baseIndex: primaryIndex, indexTeeth: primary.indexTeeth ?? 96, targetA: targets[0], targetB: targets[1], stock });
+    const solved = solveDualMeet({
+      region: primary.region, baseIndex: primaryIndex, indexTeeth: primary.indexTeeth ?? 96,
+      targetA: targets[0], targetB: targets[1], stock, fixedAngle,
+    });
     if (solved.status !== MEET_STATUS.VALID) return failure(solved.reason, targets);
   }
   const normal = primary.plane.normal;
@@ -69,7 +92,8 @@ export function diagnoseSavedConstruction({ facets, beforeSolid, precedingPatter
     const [x, y, z] = target.fallbackWorldPoint;
     return Math.abs(normal.x * x + normal.y * y + normal.z * z - primary.plane.offset) / normalLength;
   });
-  if (residuals.some((residual) => residual > 1e-7)) return failure("plane-mismatch", targets);
+  const residualLimit = fixedAngle ? HORIZONTAL_COPLANAR_TOLERANCE : 1e-7;
+  if (residuals.some((residual) => residual > residualLimit)) return failure("plane-mismatch", targets);
   return { status: MEET_STATUS.VALID, reason: null, message: "构造来源有效", targets, primaryIndex };
 }
 

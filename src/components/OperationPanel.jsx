@@ -10,8 +10,8 @@ const REGIONS = [["crown", "冠部", "C"], ["girdle", "腰部", "G"], ["pavilion
 /** One fixed command area; only parameters scroll. All actions use CUT capabilities. */
 export function OperationPanel({
   mode, region, canChangeRegion = false, onRegionChange, title, subtitle,
-  tool = null, toolHood = null, libraryOpen = false, onOpenLibrary, libraryButtonRef, lockNote = "",
-  showNew = false, onNew, canCancel = false, onCancel, canCommit = false, commitDisabledReason = "", onCommit,
+  tool = null, toolHood = null, tableSession = false, libraryOpen = false, onOpenLibrary, libraryButtonRef, lockNote = "",
+  showNew = false, onNew, onNewTable, canCancel = false, onCancel, canCommit = false, commitDisabledReason = "", onCommit,
   effectiveCount = 0, generatedCount = 0, dirty = false, validationMessage = "", warningMessage = "",
   groupError = "", canApplyGroup = false, onApplyGroup, groupExitLabel = "取消变换", children,
 }) {
@@ -68,13 +68,23 @@ export function OperationPanel({
             </button>
           ) : null}
         </div>
+        {!session && !grouping && showNew && onNewTable ? (
+          <button
+            type="button"
+            className="operation-new-table"
+            onClick={onNewTable}
+            title={t("在序列末尾新增水平 0° 台面切刀，支持 Meet 对点并覆盖前序台面")}
+          >
+            <b>T</b><span>{t("新增 0° 台面")}</span>
+          </button>
+        ) : null}
         {session ? (
           <>
             <div className="operation-tool">
               <span className="operation-tool-thumb" aria-hidden="true">
                 {tool ? <ToolSketch hood={toolHood} size={26} outline={false} title={t(tool.label)} /> : <NormalCutIcon size={26} />}
               </span>
-              <strong>{t(tool?.label ?? "普通切")}</strong>
+              <strong>{t(tool?.label ?? (tableSession ? "0° 水平台面" : "普通切"))}</strong>
               {tool?.experimental ? <em>{t("实验")}</em> : null}
               {!creating && dirty ? <span className="operation-dirty">{t("未保存")}</span> : null}
             </div>
