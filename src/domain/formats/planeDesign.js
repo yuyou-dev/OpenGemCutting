@@ -177,11 +177,13 @@ export function designSummary(design) {
   };
 }
 
-/** Mark the single horizontal crown tier as the table; more than one stays
- * ambiguous and is resolved (or refused) by the consumer. */
+/** Mark every visible 0° horizontal crown tier as a table tier. */
 export function markTable(tiers) {
-  const horizontal = tiers.filter((tier) => !tier.hidden && tier.region === "crown" && Math.abs(tier.angle) <= EPSILON);
-  if (horizontal.length === 1) horizontal[0].table = true;
+  for (const tier of tiers) {
+    if (!tier.hidden && tier.region === "crown" && Math.abs(tier.angle) <= EPSILON) {
+      tier.table = true;
+    }
+  }
   return tiers;
 }
 
@@ -232,24 +234,28 @@ export function documentFromDesign(design, { diagnostics = [], summary = designS
 
   const tableTiers = tiers.filter((tier) => tier.region === "crown" && Math.abs(tier.angle) <= EPSILON);
   if (tableTiers.length === 0) {
-    diagnostics.push(diagnostic("error", "MISSING_TABLE", "源文件没有可识别的 0° 水平台面；工作台要求唯一固定 T1，不能无提示虚构。可以直接转换为其他格式，不经过工作台。"));
+    diagnostics.push(diagnostic("error", "MISSING_TABLE", "源文件没有可识别的 0° 水平台面；工作台要求至少包含一个 0° 台面层，不能无提示虚构。可以直接转换为其他格式，不经过工作台。"));
     return { status: "error", document: null, parsed, diagnostics, summary };
   }
-  if (tableTiers.length > 1) {
-    diagnostics.push(diagnostic("error", "AMBIGUOUS_TABLE", "源文件包含多个 0° 水平层；工作台要求唯一固定 T1，请先在原软件中合并或删除多余台面。", tableTiers[1].line));
-    return { status: "error", document: null, parsed, diagnostics, summary };
-  }
-  const [tableTier] = tableTiers;
-  if (tiers.indexOf(tableTier) !== 0) {
-    diagnostics.push(diagnostic("warning", "TABLE_REORDERED", "T1 在 CUT STACK 中提升为固定首层；半空间几何不变，原工序序号会保留供再次导出。", tableTier.line));
+  const tableSet = new Set(tableTiers);
+  const singleTable = tableTiers.length === 1 ? tableTiers[0] : null;
+  if (singleTable && tiers.indexOf(singleTable) !== 0) {
+    diagnostics.push(diagnostic("warning", "TABLE_REORDERED", "T1 在 CUT STACK 中提升为首层（可在工作台中自由拖移到后续工序）；半空间几何不变，原工序序号会保留供再次导出。", singleTable.line));
+  } else if (tableTiers.length > 1) {
+    diagnostics.push(diagnostic("warning", "MULTIPLE_TABLES_IMPORTED", `源文件包含 ${tableTiers.length} 个 0° 水平台面层；已按原工序全部导入 CUT STACK，深层台面会自然覆盖浅层台面。`, tableTiers[1].line));
   }
 
   const regionCounts = { crown: 0, girdle: 0, pavilion: 0 };
+  let tableCount = 0;
   const facetGroups = tiers.map((tier, tierIndex) => {
-    const isTable = tier === tableTier;
-    if (!isTable) regionCounts[tier.region] += 1;
-    const patternId = isTable ? "table-facet" : `asc-tier-${tierIndex + 1}`;
-    const label = isTable ? "T1 台面" : tierLabel(tier, regionCounts[tier.region]);
+    const isTable = tableSet.has(tier);
+    const isFlatCulet = !isTable && tier.region === "pavilion" && Math.abs(tier.angle) <= EPSILON && tier.entries.length === 1;
+    if (isTable) tableCount += 1;
+    else regionCounts[tier.region] += 1;
+    const patternId = isTable ? (tableCount === 1 ? "table-facet" : `table-facet-${tableCount}`) : `asc-tier-${tierIndex + 1}`;
+    const label = isTable
+      ? (singleTable ? "T1 台面" : `${tier.name || `T${tableCount}`} 台面`)
+      : tierLabel(tier, regionCounts[tier.region]);
     const industryAngleDeg = Math.abs(tier.angle);
     const tierMetadata = {
       order: tier.order ?? tierIndex,
@@ -278,7 +284,7 @@ export function documentFromDesign(design, { diagnostics = [], summary = designS
         label,
         metadata: {
           patternMode: "arbitrary",
-          ...(isTable ? { operationType: "table", fixedAngle: true } : {}),
+          ...(isTable ? { operationType: "table", fixedAngle: true } : isFlatCulet ? { fixedAngle: true } : {}),
           ...(entry.finish?.state === "frosted" ? { surfaceFinish: structuredClone(entry.finish) } : {}),
           ...(entry.gcs ? { gcs: { ...entry.gcs } } : {}),
           asc: { ...tierMetadata, facetName: entry.name ?? "" },
@@ -288,10 +294,10 @@ export function documentFromDesign(design, { diagnostics = [], summary = designS
     return { isTable, facets };
   });
 
-  const facets = [
+  const facets = singleTable ? [
     ...facetGroups.filter((group) => group.isTable).flatMap((group) => group.facets),
     ...facetGroups.filter((group) => !group.isTable).flatMap((group) => group.facets),
-  ];
+  ] : facetGroups.flatMap((group) => group.facets);
   const hidden = design.tiers.filter((tier) => tier.hidden)
     .map((tier) => ({ ...structuredClone(tier), distance: tier.distance * scale }));
   const gcs = design.extras?.gcs ? { ...structuredClone(design.extras.gcs), ...(hidden.length ? { hiddenTiers: hidden } : {}) } : undefined;
@@ -338,7 +344,7 @@ export function documentFromDesign(design, { diagnostics = [], summary = designS
   summary.tierCount = facetGroups.length;
   summary.facetCount = facets.length;
   summary.regions = { crown: 0, girdle: 0, pavilion: 0, table: 0 };
-  for (const tier of tiers) summary.regions[tier === tableTier ? "table" : tier.region] += tier.entries.length;
+  for (const tier of tiers) summary.regions[tableSet.has(tier) ? "table" : tier.region] += tier.entries.length;
   const errors = diagnostics.some((item) => item.severity === "error");
   return { status: statusFor(diagnostics), document: errors ? null : document, parsed, diagnostics, summary };
 }
@@ -347,7 +353,7 @@ function operationRank(group) {
   const first = group[0];
   const sourceOrder = first.metadata?.asc?.order;
   if (Number.isInteger(sourceOrder)) return sourceOrder;
-  if (first.metadata?.operationType === "table") return 400000;
+  if (first.metadata?.operationType === "table" || (first.region === "crown" && Math.abs(first.industryAngleDeg) <= EPSILON)) return 400000;
   return { pavilion: 100000, girdle: 200000, crown: 300000 }[first.region] ?? 350000;
 }
 
@@ -420,7 +426,7 @@ export function designFromDocument(document, { target = "该格式" } = {}) {
   const tiers = levelled.map(({ group, suffix }) => {
     const first = group[0];
     if (first.repeat > 1 || first.mirror > 0) flattened = true;
-    const table = first.metadata?.operationType === "table";
+    const table = first.metadata?.operationType === "table" || (first.region === "crown" && Math.abs(first.industryAngleDeg) <= EPSILON);
     const culet = first.region === "pavilion" && Math.abs(first.industryAngleDeg) <= EPSILON;
     const sourceAngle = Number(first.metadata?.asc?.sourceAngle);
     const angle = table || culet

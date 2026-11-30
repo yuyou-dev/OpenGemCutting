@@ -137,7 +137,7 @@ test("blocks tableless ASC rather than inventing document geometry", () => {
   assert.ok(result.diagnostics.some((item) => item.code === "MISSING_TABLE"));
 });
 
-test("blocks multiple horizontal tiers rather than guessing the fixed T1", () => {
+test("imports multiple horizontal 0° table tiers in order so deeper tables naturally overwrite earlier ones", () => {
   const result = inspectGemCadAsc(`GemCad 5.0
 g 96 0
 y 1 n
@@ -146,9 +146,10 @@ a 0 .3 0 n T2
 a -42 .5 0 12 24 36 n P1
 `);
 
-  assert.equal(result.status, "error");
-  assert.equal(result.document, null);
-  assert.ok(result.diagnostics.some((item) => item.code === "AMBIGUOUS_TABLE" && item.line === 5));
+  assert.equal(result.status, "warning");
+  assert.ok(result.document);
+  assert.ok(result.diagnostics.some((item) => item.code === "MULTIPLE_TABLES_IMPORTED"));
+  assert.equal(result.document.facets.filter((f) => f.metadata?.operationType === "table").length, 2);
 });
 
 test("accepts a horizontal table without an explicit index", () => {

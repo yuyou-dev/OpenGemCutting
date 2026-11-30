@@ -943,9 +943,6 @@ function validateResolvedFacet(facet, path, stock, errors) {
       || (facet.metadata.construction?.solverVersion === 1 && facet.metadata?.patternMode !== "symmetric")) {
       addValidationError(errors, `${path}.metadata.patternMode`, "must be symmetric, or arbitrary with solverVersion 2");
     }
-    if (facet.metadata?.operationType === "table") {
-      addValidationError(errors, `${path}.metadata.construction`, "is not supported on the fixed table");
-    }
   }
 
   if (facet.metadata?.primaryIndex !== undefined && (!canonicalIndex(facet.metadata.primaryIndex))) {
@@ -971,9 +968,8 @@ function validateResolvedFacet(facet, path, stock, errors) {
   }
   if (facet.metadata?.preform !== undefined) {
     if (typeof facet.metadata.preform !== "boolean") addValidationError(errors, `${path}.metadata.preform`, "must be boolean");
-    if (![FACET_REGION.CROWN, FACET_REGION.PAVILION].includes(facet.region)
-      || facet.metadata.operationType === "table") {
-      addValidationError(errors, `${path}.metadata.preform`, "is supported only on ordinary crown or pavilion layers");
+    if (![FACET_REGION.CROWN, FACET_REGION.PAVILION].includes(facet.region)) {
+      addValidationError(errors, `${path}.metadata.preform`, "is supported only on crown or pavilion layers");
     }
   }
 

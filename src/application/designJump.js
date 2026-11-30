@@ -19,6 +19,12 @@ export function designJumpCandidates(document, args) {
   if (geometry.error) throw designError('INVALID_CUT', geometry.error);
   const primary = geometry.facets.find((f) => f.index === normalizeIndex(draft.baseIndex, draft.indexTeeth));
   if (!primary) throw designError('INVALID_CUT', '请选择当前索引集合中的主切面。');
+  const fixedAngle = Boolean(
+    existing[0]?.metadata?.fixedAngle
+    || existing[0]?.metadata?.operationType === 'table'
+    || draft.fixedAngle
+    || (args.draft?.industryAngle === 0 && draft.repeat === 1 && draft.mirrorOffset === 0),
+  );
   return args.targetA
     ? generateDualJumpCandidates({
         baseSolid: solid,
@@ -27,6 +33,7 @@ export function designJumpCandidates(document, args) {
         indexTeeth: draft.indexTeeth,
         region: args.region,
         stock: reference,
+        fixedAngle,
       })
     : generateJumpCandidates({
         baseSolid: solid,

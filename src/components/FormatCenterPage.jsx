@@ -85,7 +85,7 @@ function SourcePanel({ source }) {
   }
   const notes = [];
   if (source.hasPreview) notes.push(t('编辑页还有未提交的切割预览；这里使用已保存的设计。'));
-  if (source.present.has('tableless')) notes.push(t('这个设计没有唯一台面：可以直接转换为其他格式，但不能在工作台中打开。'));
+  if (source.present.has('tableless')) notes.push(t('这个设计没有 0° 水平台面：可以直接转换为其他格式，但不能在工作台中打开。'));
   if (source.preview?.open) notes.push(t('切面没有把宝石完全包住；预览中的方框只用于显示。'));
   return <div className="formats-source">
     <figure className="formats-preview">

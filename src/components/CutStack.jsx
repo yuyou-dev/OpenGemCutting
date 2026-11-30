@@ -17,7 +17,7 @@ const REGION_TABS = [
 ];
 
 function chipLetter(operation) {
-  if (operation.locked) return "T";
+  if (operation.table || operation.locked) return "T";
   return REGION_CHIP[operation.region] ?? "?";
 }
 
@@ -133,7 +133,7 @@ export function CutStack({
 
   const startRename = (operation) => {
     window.clearTimeout(clickTimer.current);
-    if (!canMutateStack || operation.locked) return;
+    if (!canMutateStack) return;
     setRenamingId(operation.id);
     setRenameValue(operation.label);
   };
@@ -149,7 +149,7 @@ export function CutStack({
     if (event.detail > 1) return;
     window.clearTimeout(clickTimer.current);
     const onName = event.target instanceof Element && event.target.closest(".layer-row-name");
-    if (onName && canMutateStack && !operation.locked) clickTimer.current = window.setTimeout(() => onSelect(operation.id), 240);
+    if (onName && canMutateStack) clickTimer.current = window.setTimeout(() => onSelect(operation.id), 240);
     else onSelect(operation.id);
   };
   const drop = (targetIndex) => {
@@ -205,6 +205,7 @@ export function CutStack({
           const dissolve = operation.ring ? () => onDissolveRing?.(operation.id)
             : operation.grid ? () => onDissolveGrid?.(operation.id)
               : operation.composite || operation.lockedLevels ? () => onDissolveLevels?.(operation.id) : null;
+          const isTable = Boolean(operation.table || operation.locked);
           const classes = [
             "layer-row",
             selected ? "is-selected" : "",
@@ -212,7 +213,7 @@ export function CutStack({
             hoveredId === operation.id ? "is-hovered" : "",
             operation.visible ? "" : "is-hidden",
             canSelectLayers ? "is-selectable" : "",
-            canMutateStack && !operation.locked ? "has-actions" : "",
+            canMutateStack ? "has-actions" : "",
             dragIndex === index ? "is-dragging" : "",
             dropIndex === index && dragIndex !== null && dragIndex !== index ? "is-drop-target" : "",
           ].filter(Boolean).join(" ");
@@ -227,15 +228,15 @@ export function CutStack({
               <div className="layer-row-main">
                 <span
                   className="layer-row-grip"
-                  draggable={!operation.locked && canMutateStack}
+                  draggable={canMutateStack}
                   onDragStart={(event) => { setDragIndex(index); event.dataTransfer.effectAllowed = "move"; }}
                   onDragEnd={() => { setDragIndex(null); setDropIndex(null); }}
-                  title={operation.locked ? t("固定结构层，始终位于序列首位") : t("拖拽调整布尔顺序")}
+                  title={t("拖拽调整布尔顺序")}
                   aria-hidden="true"
                 ><IconGripVertical size={12} stroke={1.6} /></span>
                 {renamingId === operation.id ? (
                   <span className="layer-row-renaming">
-                    <span className={`cut-stack-chip region-${operation.locked ? "table" : operation.region}`} aria-hidden="true">{chipLetter(operation)}</span>
+                    <span className={`cut-stack-chip region-${isTable ? "table" : operation.region}`} aria-hidden="true">{chipLetter(operation)}</span>
                     <input
                       className="cut-stack-rename" value={renameValue} autoFocus
                       onFocus={(event) => event.currentTarget.select()}
@@ -259,14 +260,14 @@ export function CutStack({
                     aria-label={selected ? t("正在编辑 {0}", [operation.label]) : t("编辑 {0}，有效 {1} 面", [operation.label, operation.effectiveCount])}
                     title={selected ? t("正在左侧操作栏编辑 {0}", [operation.label]) : canSelectLayers ? t("{0} · 单击编辑，双击名称改名", [operation.label]) : t("请先保存或取消当前操作")}
                   >
-                    <span className={`cut-stack-chip region-${operation.locked ? "table" : operation.region}`} aria-hidden="true">{chipLetter(operation)}</span>
+                    <span className={`cut-stack-chip region-${isTable ? "table" : operation.region}`} aria-hidden="true">{chipLetter(operation)}</span>
                     <span className="layer-row-name">{operation.label}</span>
                     {tag ? <span className={`layer-row-tag ${tag.kind}`} title={tag.title || undefined}>{tag.text}</span> : <span />}
                     <span className="layer-row-count" title={t("有效 {0} / 生成 {1} 面", [operation.effectiveCount, operation.recordedCount])}>{faceCount(operation.effectiveCount, operation.recordedCount)}</span>
                     <span className="layer-row-pencil" aria-hidden="true"><IconPencil size={13} stroke={1.7} /></span>
                   </button>
                 )}
-                {canMutateStack && !operation.locked && renamingId !== operation.id ? (
+                {canMutateStack && renamingId !== operation.id ? (
                   <span className="layer-row-actions">
                     {dissolve ? <button type="button" className="layer-row-dissolve" onClick={dissolve} aria-label={t("打散 {0}", [operation.label])} title={t("拆为普通层，切面保留（可撤销）")}>{t("打散")}</button> : null}
                     <button type="button" className="layer-row-icon is-remove" onClick={() => onRemove(operation.id)} aria-label={t("移除 {0}", [operation.label])} title={t("移除预切割动作（可撤销）")}>
@@ -277,9 +278,9 @@ export function CutStack({
                 <button
                   type="button" className="layer-row-icon"
                   onClick={() => onToggleVisibility(operation.id)}
-                  aria-label={operation.locked ? t("{0} 固定参与序列", [operation.label]) : operation.visible ? t("隐藏 {0}", [operation.label]) : t("显示 {0}", [operation.label])}
-                  title={operation.locked ? t("固定结构层") : operation.visible ? t("从解析结果中隐藏") : t("恢复到解析结果")}
-                  disabled={operation.locked || !canMutateStack}
+                  aria-label={operation.visible ? t("隐藏 {0}", [operation.label]) : t("显示 {0}", [operation.label])}
+                  title={operation.visible ? t("从解析结果中隐藏") : t("恢复到解析结果")}
+                  disabled={!canMutateStack}
                 >
                   {operation.visible ? <IconEye size={14} stroke={1.7} /> : <IconEyeOff size={14} stroke={1.7} />}
                 </button>
@@ -300,7 +301,7 @@ export function CutStack({
             <div className="layer-row-main">
               <span className="layer-row-grip" aria-hidden="true" />
               <span className="layer-row-select is-static">
-                <span className={`cut-stack-chip region-${activeRegion}`} aria-hidden="true">{REGION_CHIP[activeRegion] ?? "?"}</span>
+                <span className={`cut-stack-chip region-${pendingRow.table ? "table" : activeRegion}`} aria-hidden="true">{pendingRow.table ? "T" : (REGION_CHIP[activeRegion] ?? "?")}</span>
                 <span className="layer-row-name">{pendingRow.label}</span>
                 {pendingRow.tag ? <span className="layer-row-tag is-tool">{pendingRow.tag}</span> : <span />}
                 <span className="layer-row-count">{pendingRow.count}</span>

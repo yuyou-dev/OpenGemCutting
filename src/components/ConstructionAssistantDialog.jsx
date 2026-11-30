@@ -1,6 +1,7 @@
 import { t } from '../i18n/locale.js';
 import { IconChevronLeft, IconChevronRight, IconAlertTriangle } from "@tabler/icons-react";
 import { displayIndex } from "../domain/faceting.js";
+import { formatMeetTargetSource } from "../domain/cutConstruction.js";
 import { Modal } from "./Modal.jsx";
 
 /** Read-only stage navigation. The parent owns the chosen stage and its geometry. */
@@ -21,7 +22,14 @@ export function ConstructionAssistantDialog({
   const primary = stage?.facets.find((facet) => facet.index === primaryIndex) ?? stage?.facets[0];
   const savedConstruction = stage?.facets[0]?.metadata?.construction;
   const savedTargets = [savedConstruction?.target, savedConstruction?.secondTarget].filter(Boolean);
-  const sourceLabel = (target) => target.sourceOperationIds.map((id) => ["rough-cube", "rough-mesh"].includes(id) ? t("毛坯") : stages.find((item) => item.id === id)?.label ?? t("已删除工序")).join(" × ");
+  const allFacets = stages.flatMap((item) => item.facets ?? []);
+  const sourceLabel = (target) => {
+    const missing = (target.sourceOperationIds ?? []).some((id) => !["rough-cube", "rough-mesh"].includes(id) && !stages.some((item) => item.id === id));
+    if (missing) {
+      return target.sourceOperationIds.map((id) => ["rough-cube", "rough-mesh"].includes(id) ? t("毛坯") : stages.find((item) => item.id === id)?.label ?? t("已删除工序")).join(" × ");
+    }
+    return formatMeetTargetSource(target, allFacets, stages, t("毛坯"));
+  };
   return (
     <Modal title={t("逐层试切助理")} eyebrow="CONSTRUCTION REVIEW" className="construction-assistant-dialog" closeLabel={t("返回工作台")} onClose={onClose}>
       <p className="construction-assistant-scope">{t("按保存序列检查每道工序前后的真实实体。查看与切换阶段不会修改设计或当前 CUT。")}</p>

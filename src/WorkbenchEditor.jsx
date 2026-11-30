@@ -85,6 +85,7 @@ import {
   redoFacetingCommand,
   replacePatternFacets,
   rotateFacetsByTeeth,
+  rotationalStockSupportOffset,
   primaryFacetOf,
   scaleFacetsAlongZ,
   translateFacetsAlongZ,
@@ -111,7 +112,7 @@ import {
 } from "./domain/meetJump.js";
 import { DEFAULT_OPTICS_SETTINGS, createDocumentOpticsCommand, resolveOpticsSettings } from "./domain/optics.js";
 import { createWorkbenchDocument, ensureTableFacet } from "./domain/document.js";
-import { parseCustomIndices, planeEntry, resolveDraftGeometry, solveDraftConstruction } from "./domain/cutConstruction.js";
+import { formatMeetTargetSource, parseCustomIndices, planeEntry, resolveDraftGeometry, solveDraftConstruction } from "./domain/cutConstruction.js";
 import { buildConstructionStages } from "./domain/constructionHistory.js";
 import { useCuttingPlayback } from "./components/useCuttingPlayback.js";
 import { createCuttingReplay } from "./domain/cuttingAssistant.js";
@@ -526,15 +527,17 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     const regionCounts = { crown: 0, girdle: 0, pavilion: 0 };
     return [...groups.entries()].map(([id, facets]) => {
       const first = facets[0];
-      const locked = first.metadata?.operationType === "table";
+      const table = first.metadata?.operationType === "table";
+      const locked = Boolean(table || first.metadata?.fixedAngle);
       const ring = ringCutFromFacets(facets), grid = gridCutFromFacets(facets, machineStock), composite = compositeToolFromFacets(facets, machineStock);
       const levels = layerLevelCount(facets);
       const effectiveFacets = facets.filter((facet) => savedEffectiveFacetIds.has(facet.id));
-      if (!locked) regionCounts[first.region] += 1;
+      if (!table) regionCounts[first.region] += 1;
       return {
         id,
         label: first.label || `${FACET_REGION_PREFIXES[first.region]}${regionCounts[first.region]} ${FACET_REGION_LABELS[first.region]}`,
         region: first.region,
+        table,
         indexTeeth: first.indexTeeth ?? 96,
         industryAngleDeg: first.industryAngleDeg,
         signedBeta: first.betaDeg,
@@ -571,12 +574,21 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     });
   }, [document.facets, hiddenPatternIds, savedEffectiveFacetIds]);
   const editingOperation = operations.find((operation) => operation.id === editingPatternId) ?? null;
-  const sourceLabelForTarget = useCallback((target) => {
-    const labels = (target?.sourceOperationIds ?? [])
-      .filter((id) => !["rough-cube", "rough-mesh"].includes(id))
-      .map((id) => operations.find((operation) => operation.id === id)?.label?.split(/\s+/)[0] ?? id);
-    return labels.length ? labels.join(" × ") : t("毛坯");
-  }, [operations]);
+  const isFixedHorizontalDraft = Boolean(cutSession.lockedLayer || cutSession.draft?.fixedAngle);
+  const blockedByEarlierTable = useMemo(() => {
+    if (!cutSession.lockedLayer || !draftImpact?.noOp) return false;
+    const stopAt = editingPatternId ? operations.findIndex((item) => item.id === editingPatternId) : operations.length;
+    const preceding = stopAt >= 0 ? operations.slice(0, stopAt) : operations;
+    return preceding.some((item) => item.visible && item.region === "crown"
+      && Math.abs(item.industryAngleDeg) <= 1e-9 && item.depth >= depth - 1e-8);
+  }, [cutSession.lockedLayer, depth, draftImpact?.noOp, editingPatternId, operations]);
+  const effectiveImpactValidationMessage = blockedByEarlierTable
+    ? "当前 0° 台面未切入实体（前序已有更深或等高的台面）；如需抬高台面，请先将前序旧台面拖后、隐藏或删除，或继续加深／用 Meet 对点覆盖旧台面。"
+    : impactValidationMessage;
+  const effectiveValidationMessage = draft.error || previewResult.error || combinedResult.error || draftImpact?.error || impactBaseResult.error || committedResult.error || constructionDiagnostic || effectiveImpactValidationMessage;
+  const sourceLabelForTarget = useCallback((target) => (
+    formatMeetTargetSource(target, document.facets, operations, t("毛坯"))
+  ), [document.facets, operations]);
 
   const primaryFacetForDraft = useCallback((draftState) => {
     const resolved = resolveDraftGeometry(draftState, region, machineStock);
@@ -594,7 +606,10 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
       if ([MEET_STATUS.STALE, MEET_STATUS.UNREACHABLE].includes(cutSession.construction.meet.status)) return [];
       const source = resolvePersistedMeetTarget(cutSession.construction.meet.target, constructionBaseSolid);
       if (source.status !== MEET_STATUS.VALID) return [];
-      return generateDualJumpCandidates({ baseSolid: constructionBaseSolid, targetA: source.target, baseIndex, indexTeeth, region, stock: machineStock, targets: meetTargets });
+      return generateDualJumpCandidates({
+        baseSolid: constructionBaseSolid, targetA: source.target, baseIndex, indexTeeth,
+        region, stock: machineStock, fixedAngle: isFixedHorizontalDraft, targets: meetTargets,
+      });
     }
     const jumpDraft = {
       indexTeeth,
@@ -614,7 +629,7 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
       stock: machineStock,
       targets: meetTargets,
     });
-  }, [baseIndex, indexTeeth, constructionBaseSolid, customIndices, cutSession.canUseMeetJump, cutSession.construction.meet, document.stock, machineStock, industryAngle, interactionPaused, meetTargets, mirrorOffset, patternMode, primaryFacetForDraft, region, repeatCount, visible]);
+  }, [baseIndex, indexTeeth, constructionBaseSolid, customIndices, cutSession.canUseMeetJump, cutSession.construction.meet, document.stock, machineStock, industryAngle, interactionPaused, isFixedHorizontalDraft, meetTargets, mirrorOffset, patternMode, primaryFacetForDraft, region, repeatCount, visible]);
 
   const evaluateJumpCandidate = useCallback((candidate) => {
     const jumpDraft = { indexTeeth, industryAngle: candidate.industryAngleDeg ?? industryAngle, baseIndex, repeat: repeatCount, mirrorOffset, patternMode, customIndices, depth: 0 };
@@ -655,7 +670,10 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     const meet = cutSession.construction.meet
       ? { ...cutSession.construction.meet, secondTarget: target }
       : { target };
-    const result = solveDraftConstruction({ draft: cutSession.draft, region, stock: machineStock, meet, baseSolid: constructionBaseSolid, topology: meetTopology });
+    const result = solveDraftConstruction({
+      draft: cutSession.draft, region, stock: machineStock, meet,
+      baseSolid: constructionBaseSolid, topology: meetTopology, fixedAngle: isFixedHorizontalDraft,
+    });
     const valid = result.meet.status === MEET_STATUS.VALID;
     const resolved = valid ? resolveDraftGeometry(result.draft, region, machineStock) : null;
     const impact = resolved ? evaluateDraftImpact({ baseSolid: impactBaseSolid, planes: resolved.facets.map(planeEntry) }) : null;
@@ -669,7 +687,7 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
       classification: impact?.classification ?? "contact-only", threats: impact?.threats ?? [],
       sourceLabel: sourceLabelForTarget(target),
     };
-  }, [constructionBaseSolid, impactBaseSolid, cutSession.construction.meet, cutSession.draft, document.stock, machineStock, meetTopology, region, sourceLabelForTarget]);
+  }, [constructionBaseSolid, impactBaseSolid, cutSession.construction.meet, cutSession.draft, document.stock, isFixedHorizontalDraft, machineStock, meetTopology, region, sourceLabelForTarget]);
 
   const changeDraftWithConstruction = useCallback((rawPatch) => {
     // Ring and grid parameters own the generated indices before Meet sees the draft.
@@ -690,9 +708,12 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     }
     if (!cutSession.depthEditable) nextDraft.depth = (cutSession.construction.returnDraft ?? cutSession.draft).depth;
     if (!cutSession.angleEditable) nextDraft.industryAngle = (cutSession.construction.returnDraft ?? cutSession.draft).industryAngle;
-    const result = solveDraftConstruction({ draft: nextDraft, region, stock: machineStock, meet: lockedMeet, baseSolid: constructionBaseSolid, topology: meetTopology });
+    const result = solveDraftConstruction({
+      draft: nextDraft, region, stock: machineStock, meet: lockedMeet,
+      baseSolid: constructionBaseSolid, topology: meetTopology, fixedAngle: isFixedHorizontalDraft,
+    });
     dispatchCutSession({ type: CUT_SESSION_EVENT.CHANGE_DRAFT, patch: result.draft, constructionResult: { meet: result.meet, returnDraft: null, tool: "none" } });
-  }, [constructionBaseSolid, cutSession, document.stock, machineStock, meetTopology, notify, region]);
+  }, [constructionBaseSolid, cutSession, document.stock, isFixedHorizontalDraft, machineStock, meetTopology, notify, region]);
   const previewPlanes = cutSession.showCutPlane
     && !draftHood
     && !constructionBlocksPreview
@@ -754,16 +775,19 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     });
 
     if (!editingPatternId && !groupEditRegion && previewEnabled && draftFacets.length > 0) {
-      const number = operations.filter((operation) => operation.region === region && !operation.locked).length + 1;
+      const isTableDraft = Boolean(cutSession.lockedLayer);
+      const number = isTableDraft
+        ? operations.filter((operation) => operation.table).length + 1
+        : operations.filter((operation) => operation.region === region && !operation.table).length + 1;
       rows.push({
         id: "draft-instruction",
         indexTeeth,
-        prefix: `${FACET_REGION_PREFIXES[region]}${number}`,
+        prefix: isTableDraft ? `T${number}` : `${FACET_REGION_PREFIXES[region]}${number}`,
         region,
         angle: industryAngle,
         indices: activeEffectiveIndices,
         active: true,
-        locked: false,
+        locked: isTableDraft,
         hidden: false,
       });
     }
@@ -798,7 +822,7 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
         .filter((row) => row.region === "crown")
         .sort((left, right) => Number(left.locked) - Number(right.locked)),
     };
-  }, [indexTeeth, activeEffectiveIndices, draftFacets, draftEffectiveIds, savedEffectiveFacetIds, cutSession.draft.grid, cutSession.draft.composite, cutSession.draft.ring, editingPatternId, groupEditRegion, industryAngle, operations, previewEnabled, region]);
+  }, [indexTeeth, activeEffectiveIndices, draftFacets, draftEffectiveIds, savedEffectiveFacetIds, cutSession.draft.grid, cutSession.draft.composite, cutSession.draft.ring, cutSession.lockedLayer, editingPatternId, groupEditRegion, industryAngle, operations, previewEnabled, region]);
 
   const historyEntries = useMemo(() => history.commands.slice(0, history.cursor).map((command) => {
     const createdAt = command.payload?.facets?.[0]?.metadata?.createdAt;
@@ -810,9 +834,16 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     };
   }), [history.commands, history.cursor]);
 
-  const makeOperationIdentity = useCallback((targetRegion) => {
+  const makeOperationIdentity = useCallback((targetRegion, { table = false } = {}) => {
     operationSequence.current += 1;
-    const number = operations.filter((item) => item.region === targetRegion && !item.locked).length + 1;
+    if (table) {
+      const number = operations.filter((item) => item.table).length + 1;
+      return {
+        patternId: `table-cut-${Date.now()}-${operationSequence.current}`,
+        label: `T${number} 台面`,
+      };
+    }
+    const number = operations.filter((item) => item.region === targetRegion && !item.table).length + 1;
     return {
       patternId: `cut-${Date.now()}-${operationSequence.current}`,
       label: `${FACET_REGION_PREFIXES[targetRegion]}${number} ${FACET_REGION_LABELS[targetRegion]}`,
@@ -820,7 +851,7 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
   }, [operations]);
 
   const applyDraft = () => {
-    if (!cutSession.canCommit || validationMessage || draft.facets.length === 0) return;
+    if (!cutSession.canCommit || effectiveValidationMessage || draft.facets.length === 0) return;
     const current = operations.find((operation) => operation.id === editingPatternId);
 
     const baseFacets = current
@@ -837,17 +868,19 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
       notify(impact.solidErased
         ? "已拒绝保存：当前参数会移除全部材料，请减小切入深度。"
         : impact.noOp
-          ? "已拒绝空切：当前切面没有形成任何有效面。"
+          ? (blockedByEarlierTable ? effectiveImpactValidationMessage : "已拒绝空切：当前切面没有形成任何有效面。")
           : "已拒绝保存：当前参数无法生成有效实体。");
       return;
     }
 
+    const isTableCut = Boolean(current?.table || cutSession.lockedLayer);
     const { patternId, label } = current
       ? { patternId: current.id, label: current.label }
-      : makeOperationIdentity(region);
+      : makeOperationIdentity(region, { table: isTableCut });
     const lockedMeet = cutSession.construction.meet;
     const metadata = layerEditMetadata({
       previous: current?.facets[0]?.metadata, patternMode, indexTeeth, facets: draft.facets,
+      table: isTableCut, fixedAngle: isFixedHorizontalDraft,
       baseIndex: cutSession.draft.grid || cutSession.draft.composite ? gridPrimaryIndex(draft.facets, baseIndex, indexTeeth) : baseIndex,
       preform: cutSession.canMarkPreform ? Boolean(cutSession.draft.preform) : undefined,
       ring: cutSession.draft.ring,
@@ -882,6 +915,26 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     // Ordinary cutting is ready immediately; special tools are an explicit choice.
     setLibraryOpen(false);
     notify("已开始普通切：调整角度、深度与分度；需要特殊刀具时打开刀具库。");
+  };
+
+  const startNewTableCut = () => {
+    if (!cutSession.showNewButton) return;
+    const halfHeight = machineStock.envelope?.halfHeight ?? machineStock.size / 2;
+    const crownTop = committedSolid.vertices.length
+      ? Math.max(...committedSolid.vertices.map((vertex) => vertex.z))
+      : (machineStock.center?.[2] ?? 0) + halfHeight;
+    const support = rotationalStockSupportOffset(machineStock, { x: 0, y: 0, z: 1 });
+    const maxSafeDepth = Math.max(0.1, halfHeight * 1.8);
+    const initialDepth = normalizeDepthValue(Math.min(maxSafeDepth, Math.max(0.05, support - crownTop + 0.05)));
+    dispatchCutSession({
+      type: CUT_SESSION_EVENT.START_CREATE,
+      region: "crown",
+      indexTeeth: activeGear,
+      lockedLayer: true,
+      depth: initialDepth,
+    });
+    setLibraryOpen(false);
+    notify("已开始新建 0° 台面：可直接用 J 键跳点、选择冠部交点锁定 Meet，或调整深度覆盖前序台面。");
   };
 
   const cancelCutSession = useCallback(() => {
@@ -984,10 +1037,6 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     if (!cutSession.canMutateStack) return;
     const operation = operations.find((item) => item.id === id);
     if (!operation) return;
-    if (operation.locked) {
-      notify("台面是固定结构层，只能调整深度，不能删除。");
-      return;
-    }
     if (!validateMeshSequence(document.facets.filter(f => f.patternId !== id))) return;
     let nextDocument;
     try { nextDocument = planDesign(document, [{ kind: 'remove', patternId: id }]).document; }
@@ -1059,7 +1108,7 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
   const renameCut = (id, label) => {
     if (!cutSession.canMutateStack) return;
     const operation = operations.find((item) => item.id === id);
-    if (!operation || operation.locked) return;
+    if (!operation) return;
     const facets = operation.facets.map((facet) => ({ ...facet, label }));
     const command = createReplacePatternCommand(id, facets);
     setHistory((currentHistory) => executeFacetingCommand(currentHistory, command));
@@ -1070,22 +1119,20 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     if (!cutSession.canMutateStack) return;
     const ordered = [...operations];
     const [moved] = ordered.splice(fromIndex, 1);
-    if (!moved || moved.locked) return;
+    if (!moved) return;
     ordered.splice(toIndex, 0, moved);
-    // The fixed table layer always leads the boolean sequence.
-    ordered.sort((a, b) => Number(b.locked) - Number(a.locked));
     const positionById = new Map(ordered.map((item, position) => [item.id, position]));
     const facets = [...document.facets].sort(
       (a, b) => (positionById.get(a.patternId) ?? 0) - (positionById.get(b.patternId) ?? 0),
     );
     if (!validateMeshSequence(facets)) return;
-    const command = createReplaceDocumentCommand({ ...document, facets });
+    const command = createReplaceDocumentCommand({ ...document, facets }, { description: `重排 ${moved.label}` });
     setHistory((currentHistory) => executeFacetingCommand(currentHistory, command));
     notify(`已调整布尔顺序：“${moved.label}”移至第 ${toIndex + 1} 位。`);
   };
 
   const changeRegion = (nextRegion) => {
-    if (nextRegion === region) return;
+    if (nextRegion === region && !cutSession.lockedLayer) return;
     if (!cutSession.canChangeRegion) return;
     // Region switching is a new-action gesture: a selected layer stays
     // untouched and the draft restarts with the new region's defaults.
@@ -1104,11 +1151,12 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     } catch (error) { notify(error.message); }
   };
 
-  // The fixed table and multi-level tool layers keep their kind; only dissolving turns them into ordinary layers.
-  const toolPickerLock = !editingOperation ? ""
-    : editingOperation.locked ? t("固定台面只能调整深度，不能换成复合刀具。")
-      : editingOperation.levels > 1 ? t("“{0}”含 {1} 组角度与深度，只能作为这把刀调整；要逐层编辑或改成普通切，先放弃编辑，再在右侧图层中悬停该层点“打散”。", [editingOperation.label, editingOperation.levels])
-        : "";
+  // Horizontal 0° table cuts and multi-level tool layers keep their kind; only dissolving turns multi-level layers into ordinary layers.
+  const toolPickerLock = (cutSession.lockedLayer || editingOperation?.locked)
+    ? t("0° 台面切刀保持单面水平法向，不能切换为复合刀具。")
+    : editingOperation?.levels > 1
+      ? t("“{0}”含 {1} 组角度与深度，只能作为这把刀调整；要逐层编辑或改成普通切，先放弃编辑，再在右侧图层中悬停该层点“打散”。", [editingOperation.label, editingOperation.levels])
+      : "";
   // A saved tool layer keeps its tool while edited (canSwitchTool); it may still become an ordinary layer.
   const toolSwitchLock = !toolPickerLock && editingOperation && !cutSession.canSwitchTool
     ? t("编辑“{0}”时只能调整这把刀或改选普通切；换另一把刀请新建一层。", [editingOperation.label])
@@ -1254,7 +1302,7 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     const current = cutSession.construction.meet;
     const remaining = slot === "A" ? current?.secondTarget : slot === "B" ? current?.target : null;
     const draftState = cutSession.construction.returnDraft ?? cutSession.draft;
-    const result = remaining ? solveDraftConstruction({ draft: draftState, region, stock: machineStock, meet: { target: remaining }, baseSolid: constructionBaseSolid, topology: meetTopology }) : null;
+    const result = remaining ? solveDraftConstruction({ draft: draftState, region, stock: machineStock, meet: { target: remaining }, baseSolid: constructionBaseSolid, topology: meetTopology, fixedAngle: isFixedHorizontalDraft }) : null;
     dispatchCutSession({ type: CUT_SESSION_EVENT.CLEAR_MEET, slot, ...(result ? { meet: { ...result.meet, sourceLabel: sourceLabelForTarget(remaining) }, patch: result.draft } : {}) });
   };
   useEffect(() => {
@@ -1295,6 +1343,7 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     const primaryIndex = normalizeIndex(primaryDraftFacet.index, indexTeeth);
     const radial = facetNormal(primaryIndex, 0, indexTeeth);
     const indexRadius = machineStock.size * 1.08;
+    const ringLocked = Boolean(cutSession.lockedLayer || editingOperation?.locked);
     return {
       center: [normal.x * offset, normal.y * offset, normal.z * offset],
       normal: [normal.x, normal.y, normal.z],
@@ -1325,7 +1374,7 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
         repeat: activeToolOrder(cutSession.draft) ?? 1,
         mirror: 0,
         hideMirror: true,
-        locked: Boolean(editingOperation?.locked),
+        locked: ringLocked,
       } : patternMode === "symmetric" ? {
         indexTeeth,
         center: [0, 0, 0],
@@ -1334,10 +1383,10 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
         baseIndex,
         repeat: repeatCount,
         mirror: mirrorOffset,
-        locked: Boolean(editingOperation?.locked),
+        locked: ringLocked,
       } : null,
     };
-  }, [indexTeeth, baseIndex, cutSession.angleEditable, cutSession.depthEditable, depth, machineStock, editingOperation?.locked, industryAngle, mirrorOffset, patternMode, primaryDraftFacet, region, repeatCount, activeTool, draftHood, cutSession.draft]);
+  }, [indexTeeth, baseIndex, cutSession.angleEditable, cutSession.depthEditable, cutSession.lockedLayer, depth, machineStock, editingOperation?.locked, industryAngle, mirrorOffset, patternMode, primaryDraftFacet, region, repeatCount, activeTool, draftHood, cutSession.draft]);
 
   const depthControlMax = Math.max(machineStock.size * 1.5, depth * 1.25, 1);
 
@@ -1531,10 +1580,7 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     if (!cutSession.canMutateStack) return;
     if (["rough-cube", "rough-mesh"].includes(id)) return;
     const operation = operations.find((item) => item.id === id);
-    if (operation?.locked) {
-      notify("台面是固定结构层，始终参与布尔序列。");
-      return;
-    }
+    if (!operation) return;
     const next = new Set(hiddenPatternIds);
     if (next.has(id)) next.delete(id); else next.add(id);
     if (!validateMeshSequence(document.facets, next)) return;
@@ -1573,17 +1619,17 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     + (physical ? t(" · {0} × {1} × {2} mm · {3} mm³", [physical.size.x.toFixed(2), physical.size.y.toFixed(2), physical.size.z.toFixed(2), physical.volume.toFixed(2)]) : "");
   const composerValidationMessage = groupEditRegion
     ? `正在整体变换${groupEditRegion === "crown" ? "冠部与台面" : "亭部"}；请先应用或取消。`
-    : cutSession.active ? validationMessage : "";
+    : cutSession.active ? effectiveValidationMessage : "";
   // Three zones: the operation panel starts, adjusts and finishes a cut; the layer panel lists the stack.
   const inspectorOpen = cutMode === CUT_SESSION_MODE.CREATE || cutMode === CUT_SESSION_MODE.EDIT;
   const planarPanels = viewportMode === "edit" && !concaveActive;
   useEffect(() => { if (!planarPanels) setLibraryOpen(false); }, [planarPanels]);
   // Saving, cancelling or undoing the session closes a drawer opened for it; idle browsing opens it anew.
   useEffect(() => { if (!inspectorOpen) setLibraryOpen(false); }, [inspectorOpen]);
-  const toolName = t(activeTool?.label ?? "普通切");
+  const toolName = t(activeTool?.label ?? (cutSession.lockedLayer ? "0° 水平台面" : "普通切"));
   const groupRegionLabel = groupEditRegion === "crown" ? t("冠部与台面") : t("亭部");
   const panelTitle = cutMode === CUT_SESSION_MODE.EDIT ? `${t("编辑")} ${editingOperation?.label ?? ""}`
-    : cutMode === CUT_SESSION_MODE.CREATE ? t("新建{0}", [t(FACET_REGION_LABELS[region])])
+    : cutMode === CUT_SESSION_MODE.CREATE ? (cutSession.lockedLayer ? t("新建 0° 台面") : t("新建{0}", [t(FACET_REGION_LABELS[region])]))
       : cutMode === CUT_SESSION_MODE.GROUP ? t("整体变换中") : t("切割");
   const panelSubtitle = cutMode === CUT_SESSION_MODE.GROUP ? `${groupRegionLabel} · ${t("升降 · 比例 · 分度旋转")}`
     : inspectorOpen ? toolName
@@ -1593,7 +1639,10 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
     ? draftHood ?? toolPreviewHood(activeTool.id, { region, indexTeeth, params: toolParams })
     : null), [activeTool, draftHood, region, indexTeeth, toolParams]);
   const pendingRow = cutMode === CUT_SESSION_MODE.CREATE ? {
-    label: `${FACET_REGION_PREFIXES[region]}${operations.filter((operation) => operation.region === region && !operation.locked).length + 1} ${t(FACET_REGION_LABELS[region])}`,
+    label: cutSession.lockedLayer
+      ? `T${operations.filter((operation) => operation.table).length + 1} ${t("台面")}`
+      : `${FACET_REGION_PREFIXES[region]}${operations.filter((operation) => operation.region === region && !operation.table).length + 1} ${t(FACET_REGION_LABELS[region])}`,
+    table: Boolean(cutSession.lockedLayer),
     tag: !activeTool ? "" : activeTool.engine === "ring" || activeTool.engine === "grid" ? t(activeTool.label) : t("复合·{0}", [t(activeTool.label)]),
     detail: `${Number(industryAngle).toFixed(2)}° · ${activeTool && activeTool.engine !== "ring" ? `${t("顶点")} ` : ""}D ${Number(depth).toFixed(3)} · ${t("{0} 齿", [indexTeeth])}`,
     count: activeEffectiveIndices.length === draft.facets.length ? `${draft.facets.length}F` : `${activeEffectiveIndices.length}/${draft.facets.length}F`,
@@ -1679,12 +1728,14 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
             subtitle={panelSubtitle}
             tool={inspectorOpen ? activeTool : null}
             toolHood={toolCardHood}
+            tableSession={Boolean(cutSession.lockedLayer)}
             libraryOpen={libraryOpen}
             onOpenLibrary={() => setLibraryOpen((value) => !value)}
             libraryButtonRef={libraryButtonRef}
             lockNote={inspectorOpen ? toolPickerLock || toolSwitchLock : ""}
             showNew={cutSession.showNewButton}
             onNew={startNewCut}
+            onNewTable={startNewTableCut}
             canCancel={cutSession.canCancel}
             onCancel={cancelCutSession}
             canCommit={cutSession.canCommit}
@@ -1821,9 +1872,9 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
                   mode={cutMode}
                   controlsEnabled={cutSession.controlsEnabled}
                   previewEnabled={previewEnabled}
-                  lockedPattern={Boolean(editingOperation?.locked)}
+                  lockedPattern={Boolean(cutSession.lockedLayer || editingOperation?.locked)}
                   primaryIndices={parseCustomIndices(customIndices, indexTeeth).indices}
-                  primaryIndexEditable={cutSession.controlsEnabled && !editingOperation?.locked}
+                  primaryIndexEditable={cutSession.controlsEnabled && !cutSession.lockedLayer && !editingOperation?.locked}
                   preform={Boolean(cutSession.draft.preform)}
                   canEditPreform={cutSession.canMarkPreform}
                   onPreformChange={(preform) => changeDraftWithConstruction({ preform })}
@@ -1891,11 +1942,11 @@ export function WorkbenchEditor({ initialDocument, designControllerRef, projectI
             onDepthDrag={handleDepthDrag}
             onAngleDrag={handleAngleDrag}
             onIndexDrag={(value) => {
-              if (editingOperation?.locked) return;
+              if (cutSession.lockedLayer || editingOperation?.locked) return;
               changeDraftWithConstruction({ baseIndex: normalizeIndex(value, indexTeeth) });
             }}
             onMirrorDrag={(value) => {
-              if (editingOperation?.locked) return;
+              if (cutSession.lockedLayer || editingOperation?.locked) return;
               changeDraftWithConstruction({ mirrorOffset: Math.min(indexTeeth / 2, Math.max(0, value)) });
             }}
             onGroupDeltaDrag={(value) => changeGroupDelta(value.toFixed(6))}

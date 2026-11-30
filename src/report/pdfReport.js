@@ -244,18 +244,26 @@ function viewAxis(axes) {
   return ["x", "y", "z"].find((axis) => !axes.includes(axis));
 }
 
-// The table is the topmost horizontal (+z) face: after the fixed T1 table cut
-// the original cube cap is gone, so match by elevation, not by missing source.
+// The table is the topmost effective horizontal (+z) cut face, independent of
+// layer order or pattern id, while natural uncut rough stock caps stay excluded.
 export function findTableFace(solid) {
   const zOf = (face) => face.vertexIndices.reduce((sum, index) => sum + solid.vertices[index].z, 0) / face.vertexIndices.length;
+  const isCutHorizontalTop = (face) => Boolean(face.sourceOperationId)
+    && face.sourceOperationId !== "rough-cube"
+    && face.sourceOperationId !== "rough-mesh"
+    && face.region !== "rough"
+    && face.region !== "concave"
+    && face.operationType !== "concave"
+    && (face.normal?.z || 0) > 0.999;
+  const candidates = solid.faces.filter(isCutHorizontalTop).sort((a, b) => zOf(b) - zOf(a));
+  if (!candidates.length) return undefined;
+  const top = candidates[0];
   if (solid.kind === "mesh") {
-    const faces = solid.faces.filter(face => face.sourceOperationId === "table-facet" && (face.normal?.z || 0) > 0.999);
-    if (!faces.length) return undefined;
-    return { ...faces[0], vertexIndices: [...new Set(faces.flatMap(face => face.vertexIndices))] };
+    const topZ = zOf(top);
+    const samePlane = candidates.filter((face) => Math.abs(zOf(face) - topZ) <= 1e-6);
+    return { ...top, vertexIndices: [...new Set(samePlane.flatMap((face) => face.vertexIndices))] };
   }
-  return solid.faces
-    .filter((face) => (face.normal?.z || 0) > 0.999)
-    .sort((a, b) => zOf(b) - zOf(a))[0];
+  return top;
 }
 
 function isFaceVisible(face, visibility) {

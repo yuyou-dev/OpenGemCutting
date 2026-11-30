@@ -148,20 +148,37 @@ test("Meet and Jump support symmetric and custom crown/pavilion drafts with an e
   }
 });
 
-test("fixed table layers keep zero degrees and never expose Meet or Jump", () => {
+test("0° table layers keep zero degrees locked while exposing Meet, Jump and new 0° table creation", () => {
   const edit = createCutSession(CUT_SESSION_MODE.EDIT, {
     patternId: "table-facet",
     region: "crown",
     lockedLayer: true,
     draft: { ...LAYER_DRAFT, industryAngle: 0 },
   });
-  assert.equal(resolveCutSession(edit).canUseMeetJump, false);
+  const view = resolveCutSession(edit);
+  assert.equal(view.angleEditable, false);
+  assert.equal(view.canUseMeetJump, true);
+  assert.equal(view.canPickMeetTarget, true);
+  assert.equal(view.canMarkPreform, true);
   const changed = cutSessionReducer(edit, {
     type: CUT_SESSION_EVENT.CHANGE_DRAFT,
     patch: { industryAngle: 35, depth: 0.35 },
   });
   assert.equal(changed.draft.industryAngle, 0);
   assert.equal(changed.draft.depth, 0.35);
+
+  const createdTable = cutSessionReducer(createCutSession(), {
+    type: CUT_SESSION_EVENT.START_CREATE,
+    region: "crown",
+    lockedLayer: true,
+    depth: 0.28,
+  });
+  assert.equal(createdTable.lockedLayer, true);
+  assert.equal(createdTable.draft.industryAngle, 0);
+  assert.equal(createdTable.draft.repeat, 1);
+  assert.equal(createdTable.draft.depth, 0.28);
+  assert.equal(resolveCutSession(createdTable).canUseMeetJump, true);
+  assert.equal(resolveCutSession(createdTable).angleEditable, false);
 });
 
 test("every active session cancels back to idle keeping its region", () => {
@@ -750,16 +767,20 @@ test("preform is ordinary crown/pavilion metadata only and resets on new actions
   assert.equal(cutSessionReducer(marked, {
     type: CUT_SESSION_EVENT.CHANGE_REGION, region: "pavilion",
   }).draft.preform, false);
-  for (const settings of [{ region: "girdle" }, { region: "crown", lockedLayer: true }]) {
-    const structural = createCutSession(CUT_SESSION_MODE.EDIT, {
-      ...settings, patternId: "structural", draft: { ...LAYER_DRAFT, preform: true },
-    });
-    assert.equal(structural.draft.preform, false);
-    assert.equal(resolveCutSession(structural).canMarkPreform, false);
-    assert.equal(cutSessionReducer(structural, {
-      type: CUT_SESSION_EVENT.CHANGE_DRAFT, patch: { preform: true },
-    }), structural);
-  }
+  const girdleOnly = createCutSession(CUT_SESSION_MODE.EDIT, {
+    region: "girdle", patternId: "structural", draft: { ...LAYER_DRAFT, preform: true },
+  });
+  assert.equal(girdleOnly.draft.preform, false);
+  assert.equal(resolveCutSession(girdleOnly).canMarkPreform, false);
+  assert.equal(cutSessionReducer(girdleOnly, {
+    type: CUT_SESSION_EVENT.CHANGE_DRAFT, patch: { preform: true },
+  }), girdleOnly);
+
+  const tablePreform = createCutSession(CUT_SESSION_MODE.EDIT, {
+    region: "crown", lockedLayer: true, patternId: "table-facet", draft: { ...LAYER_DRAFT, industryAngle: 0, preform: true },
+  });
+  assert.equal(tablePreform.draft.preform, true);
+  assert.equal(resolveCutSession(tablePreform).canMarkPreform, true);
 });
 
 
