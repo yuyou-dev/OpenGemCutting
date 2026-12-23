@@ -16,6 +16,20 @@ export function publicPresetDocument(source) {
   } } };
 }
 
+/**
+ * What the drawing, or its source record, says about reuse. This records the author's wording
+ * for later review; `unstated` is not a permission.
+ */
+export function presetRights(source, sourceReference = '') {
+  const asc = source.metadata?.asc ?? {};
+  const lines = [...(asc.headings ?? []), ...(asc.footnotes ?? []), ...(asc.comments ?? []), sourceReference].map((line) => line.trim());
+  const find = (pattern) => lines.find((line) => pattern.test(line));
+  const publicDomain = find(/public domain/i);
+  if (publicDomain) return { status: 'public-domain', statement: publicDomain };
+  const reserved = find(/copyright|\(c\)|©|all rights reserved|non-?commercial|not for commercial|with(?:out)? (?:the )?permission/i);
+  return reserved ? { status: 'reserved', statement: reserved } : { status: 'unstated', statement: '' };
+}
+
 /** New portable attachment archive, or the original download manifest. */
 export async function readPresetArchive(root) {
   let manifest;

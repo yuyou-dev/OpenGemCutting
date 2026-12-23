@@ -6,6 +6,7 @@ import { useDesignBridge } from './components/useDesignBridge.js';
 import { validateTool, DESIGN_API_VERSION } from './application/designContract.js';
 import { designError } from './application/designOperations.js';
 import { projectDesign } from './application/projectDesign.js';
+import { loadGalleryCut, takeLinkedCut } from './application/galleryCut.js';
 import { createPresetLibrary, createStaticPresetProvider } from './domain/presetLibrary.js';
 import { STOCK_PRESETS } from './domain/stockPresets.js';
 import { RenderBoundary } from "./components/RenderBoundary.jsx";
@@ -192,6 +193,29 @@ export function App() {
     if (liveApp.current.hasPreview) setPendingSwitch({ action });
     else action();
   };
+  // "Open in workbench" from the cut gallery: always an independent project, never a replacement.
+  const [linkedCut] = useState(takeLinkedCut);
+  const [linkedCutError, setLinkedCutError] = useState('');
+  const linkedCutStarted = useRef(false);
+  const openLinkedCut = async () => {
+    setLinkedCutError('');
+    setOpeningProject(true);
+    try {
+      // A first visit still receives its starter projects before this one is added.
+      const [document] = await Promise.all([loadGalleryCut(linkedCut, import.meta.env.BASE_URL), projects.refresh()]);
+      if (!await flush()) throw new Error('原项目保存失败；当前设计保留。');
+      await switchProject(async () => {
+        const record = await projects.create(document);
+        if (record) activate(record);
+      });
+    } catch (error) { setLinkedCutError(error.message); }
+    finally { setOpeningProject(false); }
+  };
+  useEffect(() => {
+    if (!linkedCut || openingProject || linkedCutStarted.current) return;
+    linkedCutStarted.current = true;
+    void openLinkedCut();
+  }, [linkedCut, openingProject]);
   const importCrystal = (document, { isCurrent } = {}) => {
     setNewProjectOpen(false);
     setCrystalImportOpen(false);
@@ -335,6 +359,7 @@ export function App() {
   return (
     <>
       {projects.creating || openingProject ? <ProjectStorageProgress opening={openingProject} /> : null}
+      {linkedCutError ? <div className="project-save-error" role="alert"><p>{t(linkedCutError)}</p><button onClick={openLinkedCut}>{t("重试")}</button><button onClick={() => setLinkedCutError('')}>{t("关闭")}</button></div> : null}
       {saveStatus.state === "saving" ? <div className="project-save-pending" role="status">{t(saveStatus.message)}</div> : null}
       {page === "editor" && projects.error && !["error", "conflict"].includes(saveStatus.state) ? <div className="project-save-error" role="alert"><p>{t(projects.error)}</p><button onClick={exportCurrent}>{t("导出 JSON")}</button><button onClick={() => navigate("home")}>{t("管理本地项目")}</button></div> : null}
       {bridge.enabled ? <div className="design-connection" role="status"><strong>{bridge.status === 'connected' ? t("对话设计已连接") : bridge.status === 'connecting' ? t("正在连接对话设计") : t("对话设计已断开")}</strong><span>{bridge.status === 'connected' ? t("AI 操作当前项目；每个方案均可撤销，手动编辑始终可用。") : t("手动设计、撤销和保存仍然可用。")}</span>{bridge.status !== 'off' ? <button onClick={bridge.disconnect}>{t("断开 AI 连接")}</button> : null}</div> : null}

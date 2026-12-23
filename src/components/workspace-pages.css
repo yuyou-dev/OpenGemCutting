@@ -34,6 +34,7 @@
 .home-projects-label > span { font: 11px var(--mono); color: var(--muted); }
 .home-projects-actions, .lab-navigation { display: flex; align-items: center; gap: 8px; }
 .workspace-page-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 0 11px; border: 1px solid var(--hairline); border-radius: 3px; background: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; }
+a.workspace-page-button { color: inherit; text-decoration: none; }
 .workspace-page-button:hover { border-color: #8b928b; background: #f7f8f6; }
 .home-resume { color: var(--pink); border-color: #ebbdcb; }
 .home-resume:hover { border-color: var(--pink); background: var(--pink-soft); }

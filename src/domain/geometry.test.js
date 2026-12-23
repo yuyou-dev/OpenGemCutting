@@ -236,3 +236,35 @@ test("ordered clipping reuses shared prefixes and stays bit-identical to a fresh
   assert.notEqual(clipPolyhedronByPlanes(cube, [{ normal: { x: 0, y: 0.3, z: 1 }, offset: 0.5 }]), signed);
   assert.notEqual(clipPolyhedronByPlanes(cube, []), cube, "no planes still returns a copy");
 });
+
+const closureGap = (solid) => {
+  const sum = solid.faces.reduce((total, face) => {
+    const area = faceArea(solid, face);
+    return { x: total.x + face.normal.x * area, y: total.y + face.normal.y * area, z: total.z + face.normal.z * area };
+  }, { x: 0, y: 0, z: 0 });
+  return Math.hypot(sum.x, sum.y, sum.z);
+};
+
+test("three cuts meeting at one rounded point keep every face corner", () => {
+  // Each plane misses (1, 0.5, 1) by a few nanounits, as rounded depths do.
+  const planes = [
+    { normal: { x: 0.6123724356957946, y: 0.35355339059327373, z: 0.7071067811865475 }, d: 1.496255912778979 },
+    { normal: { x: 0.32139380484326974, y: 0.5566703992264194, z: 0.766044443118978 }, d: 1.3657734501754575 },
+    { normal: { x: 0.409576022144496, y: 0.2867882181755231, z: 0.8660254037844386 }, d: 1.418995536616696 },
+  ];
+  const solid = planes.reduce((result, plane, index) => clipPolyhedron(result, plane, { faceId: `cut-${index}` }), createCenteredCube(2));
+  assert.ok(closureGap(solid) < 1e-7, `open by ${closureGap(solid)}`);
+});
+
+test("a table keeps the corner between two chamfers that nearly vanish there", () => {
+  const chamfer = (degrees) => {
+    const x = Math.cos(degrees * Math.PI / 180);
+    const y = Math.sin(degrees * Math.PI / 180);
+    return { normal: { x, y, z: -0.3 }, d: x + y - 1e-4 * x * y };
+  };
+  const solid = [chamfer(30), chamfer(60), { normal: { x: 0, y: 0, z: 1 }, d: 0 }]
+    .reduce((result, plane, index) => clipPolyhedron(result, plane, { faceId: `cut-${index}` }), createCenteredCube(2));
+  assert.ok(closureGap(solid) < 1e-12, `open by ${closureGap(solid)}`);
+  const table = solid.faces.find((face) => face.id === "cut-2");
+  assert.equal(table.vertexIndices.length, 6);
+});

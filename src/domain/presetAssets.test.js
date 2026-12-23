@@ -7,6 +7,7 @@ import { importFacetingJSON } from "./faceting.js";
 import { createHash } from "node:crypto";
 import { inspectPresetSolid } from "./presetQuality.js";
 import { technicalPreviewSvg } from "./technicalPreview.js";
+import { presetRights } from "../../scripts/lib/presetArchive.mjs";
 import { CURATION_EXCLUSIONS, CURATION_EXCLUSION_HASHES } from "./presetLibrary.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -37,6 +38,7 @@ test("every preset has an importable document, four generated views, and traceab
     assert.equal(document.metadata.preset.sourceSha256, preset.sourceSha256);
     assert.deepEqual(document.metadata.preset.duplicateSources, preset.duplicateSources);
     assert.ok(document.facets.length > 0);
+    assert.notEqual(presetRights(document, preset.sourceReference).status, "reserved", `${preset.id} reserves rights`);
     const quality = inspectPresetSolid(document);
     assert.deepEqual(quality.issues, [], preset.id);
     assert.equal(quality.facetCount, preset.facetCount, preset.id);

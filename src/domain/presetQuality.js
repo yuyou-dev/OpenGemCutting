@@ -1,10 +1,16 @@
 import { buildConstructionStages } from "./constructionHistory.js";
 import { createCenteredCube, measurePolyhedron } from "./geometry.js";
+import { summarizeEffectiveFacets } from "./meetJump.js";
 
 const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const subtract = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const length = (a) => Math.hypot(a.x, a.y, a.z);
-
+// Multiples of the solver tolerance, ending at one millionth of the extent.
+// Rounded ASC depths leave real vertex gaps inside this range, and a single
+// coarse weld would merge only part of such a corner.
+const TOPOLOGY_SCALES = [0, 1, 2, 5, 10, 20, 50, 100];
+// Smaller faces cannot be cut; they only appear where rounded depths cross.
+const PHANTOM_FACE_AREA_RATIO = 1e-6;
 
 function inspectTopology(solid, tolerance) {
   const vertices = [];
@@ -103,10 +109,13 @@ export function inspectPresetPolyhedron(solid) {
       addIssue("OUTSIDE_FACE_HALFSPACE", "实体顶点穿越刻面保留半空间，或刻面朝向错误。", { faceId: face.id });
     }
   }
-  let topology = inspectTopology(solid, 0);
   // ASC distance rounding can leave subpixel seams in the solver mesh. Only
   // retry failed topology at numerical precision; preserve every actual face.
-  if (topology.badEdges || topology.eulerCharacteristic !== 2) topology = inspectTopology(solid, tolerance * 100);
+  let topology;
+  for (const scale of TOPOLOGY_SCALES) {
+    topology = inspectTopology(solid, tolerance * scale);
+    if (!topology.badEdges && topology.eulerCharacteristic === 2) break;
+  }
   if (topology.badEdges) addIssue("NON_MANIFOLD_EDGES", "实体存在未闭合、重复或朝向不一致的边。", { edgeCount: topology.badEdges });
   if (topology.eulerCharacteristic !== 2) addIssue("EULER_MISMATCH", "实体拓扑不满足封闭凸多面体的欧拉关系。", { eulerCharacteristic: topology.eulerCharacteristic });
   const roughFaceCount = solid.faces.filter((face) => face.sourceOperationId === "rough-cube" || face.region === "rough" || face.id.startsWith("cube:")).length;
@@ -136,7 +145,11 @@ export function inspectPresetSolid(document) {
   });
   const { metrics, issues } = inspectPresetPolyhedron(solid);
   const facetsById = new Map(document.facets.map((facet) => [facet.id, facet]));
-  const effectiveFaces = solid.faces.filter((face) => facetsById.has(face.id));
+  // Count what the editor and reports count: rounding slivers are not facets.
+  const effectiveIds = new Set(summarizeEffectiveFacets(solid).effectiveFacetIds);
+  const effectiveFaces = solid.faces.filter((face) => facetsById.has(face.id) && effectiveIds.has(face.id));
+  const smallestArea = (metrics?.surfaceArea ?? 0) * PHANTOM_FACE_AREA_RATIO;
+  const phantomFaceCount = (metrics?.faces ?? []).filter((face) => effectiveIds.has(face.id) && face.area < smallestArea).length;
   const planes = effectiveFaces.map((face) => {
     const { normal, offset } = facetsById.get(face.id).plane;
     const magnitude = length(normal);
@@ -145,7 +158,7 @@ export function inspectPresetSolid(document) {
   return {
     solid, metrics, issues,
     fingerprint: issues.length ? null : [...new Set(planes)].sort().join("|"),
-    facetCount: effectiveFaces.length,
+    facetCount: effectiveFaces.length, phantomFaceCount,
     tierCount: new Set(effectiveFaces.map((face) => face.sourceOperationId)).size,
   };
 }

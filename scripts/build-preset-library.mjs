@@ -6,7 +6,7 @@ import { inspectGemCadAsc } from "../src/domain/gemcadAsc.js";
 import { CURATION_EXCLUSIONS, CURATION_EXCLUSION_HASHES } from "../src/domain/presetLibrary.js";
 import { inspectPresetSolid } from "../src/domain/presetQuality.js";
 import { TECHNICAL_PREVIEW_VIEWS, technicalPreviewSvg } from "../src/domain/technicalPreview.js";
-import { readPresetArchive, sha256, validatePresetProvenance, publicPresetDocument } from "./lib/presetArchive.mjs";
+import { presetRights, readPresetArchive, sha256, validatePresetProvenance, publicPresetDocument } from "./lib/presetArchive.mjs";
 
 const REJECTED_WARNINGS = new Set(["ROUGH_STOCK_REMAINS", "UNKNOWN_RECORD", "UNKNOWN_TIER_TOKEN"]);
 const SHAPE_NAMES = {
@@ -90,6 +90,8 @@ async function main() {
     record.reasons = quality.issues.map((issue) => issue.code);
     const { lengthToWidth: ratio, heightToWidth: height } = inspection.summary.dimensions;
     if (!Number.isFinite(ratio) || !Number.isFinite(height) || ratio < 0.95 || ratio > 4 || height < 0.12 || height > 1.6) record.reasons.push("ABNORMAL_PROPORTIONS");
+    // The public edition never carries a drawing whose author reserves rights in it.
+    if (publicRelease && presetRights(inspection.document, row.source_reference).status === "reserved") record.reasons.push("RIGHTS_RESERVED");
     if (record.reasons.length) continue;
     const normalized = exportFacetingJSON(inspection.document);
     const roundTrip = inspectPresetSolid(importFacetingJSON(normalized));

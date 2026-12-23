@@ -7,7 +7,7 @@ import { DESIGN_API_VERSION } from '../src/application/designContract.js';
 export const DESIGN_BUILD_INPUTS = Object.freeze([
   'package.json', 'package-lock.json', 'index.html', 'vite.config.mjs',
   'mcp/server.mjs', 'mcp/host.mjs', 'mcp/package-lock.json',
-  'scripts/design-build-stamp.mjs', 'scripts/labs-vite-plugin.mjs',
+  'scripts/design-build-stamp.mjs', 'scripts/labs-vite-plugin.mjs', 'scripts/p5-offline-plugin.mjs',
   'scripts/labs-module-files.mjs', 'scripts/prepare-sites-build.mjs',
 ]);
 export async function designSourceHash(root) {

@@ -1,0 +1,260 @@
+/* Project browser and laboratory host share Manager Studio's compact chrome.
+   This scope excludes the embedded laboratory implementation and paper reports. */
+.manager-page {
+  --ink: var(--studio-text);
+  --muted: var(--studio-muted);
+  --hairline: var(--studio-line);
+  --hairline-dark: var(--studio-line-strong);
+  --surface: var(--studio-panel);
+  --pink: #8bb5de;
+  --pink-soft: #35495c;
+  --create: #8bb5de;
+  --create-soft: #35495c;
+  --create-border: #7294b3;
+  --focus: #a2c7f3;
+  --mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+  min-height: 100dvh;
+  color: var(--ink);
+  background: var(--studio-bg);
+  color-scheme: dark;
+  font-size: 12px;
+  scrollbar-color: var(--studio-line-strong) var(--studio-field);
+}
+.manager-page :is(.home-topbar, .lab-topbar) {
+  min-height: 42px;
+  padding: 5px 16px;
+  gap: 14px;
+  background: var(--studio-raised);
+  border-bottom: 1px solid #191d21;
+}
+.manager-page.workspace-lab:not(.has-native-lab) .lab-topbar { min-height: 42px; }
+.manager-page :is(.home-topbar-actions, .lab-topbar-actions) { gap: 9px; }
+.home-product-identity { display: flex; align-items: center; gap: 9px; }
+.manager-page :is(.home-product-identity > img, .workspace-page-brand > img) { width: 26px; height: 26px; padding: 3px; border-radius: 2px; border: 1px solid #929aa1; background: #d3d8dc; object-fit: contain; }
+.manager-page .workspace-product-mark { color: var(--studio-text); font-size: 11px; letter-spacing: .03em; }
+.manager-page .workspace-page-brand { gap: 8px; }
+.manager-page .workspace-page-brand > span { display: flex; gap: 12px; align-items: baseline; }
+.manager-page .workspace-page-brand strong { font-size: 12px; font-weight: 550; }
+.manager-page .workspace-page-brand em { margin: 0; font-size: 9px; color: var(--studio-muted); }
+.manager-page :is(.language-selector, .home-local-label) { color: var(--studio-muted); font-size: 10px; }
+.manager-page .language-selector select { height: 27px; min-height: 27px; padding: 2px 18px 2px 5px; border-radius: 2px; border-color: var(--studio-line); color: var(--studio-text); background: var(--studio-field); font-size: 10px; }
+.manager-page .home-support-note { color: var(--studio-muted); border-color: var(--studio-line); }
+.manager-page .home-support-note .technical-support-button { color: var(--studio-accent); }
+.manager-page .technical-support-button { min-height: 27px; padding: 4px 7px; border-color: var(--studio-line); border-radius: 2px; color: var(--studio-text); background: transparent; font-size: 10px; }
+.manager-page .technical-support-button:hover { color: #fff; border-color: #94b5d2; background: #3d4c59; }
+.manager-page .workspace-page-tools > summary { width: 27px; height: 27px; border-radius: 2px; }
+.manager-page .workspace-page-tools > summary:hover { background: var(--studio-raised); }
+.manager-page .workspace-page-tools-menu { border-color: var(--studio-line-strong); background: var(--studio-raised); box-shadow: 0 5px 18px #0005; }
+.manager-page .workspace-page-tools-menu button { background: transparent; color: var(--studio-text); font-size: 11px; }
+.manager-page .workspace-page-tools-menu button:hover { background: #40566d; }
+.manager-page .home-introduction { width: min(calc(100% - 48px), 1440px); margin: 0 auto; padding: 32px 0 24px; flex-direction: row; justify-content: space-between; gap: 20px; }
+.manager-page .home-title-line { gap: 9px; }
+.manager-page .home-title-line h1 { font-size: 24px; letter-spacing: 0; font-weight: 550; }
+.manager-page .home-title-line > span { font-size: 11px; }
+.manager-page .home-search { width: min(40%, 380px); min-height: 36px; padding: 0 11px; gap: 8px; border-color: var(--studio-line); border-radius: 2px; color: var(--studio-muted); background: var(--studio-field); }
+.manager-page .home-search input { color: var(--studio-text); font-size: 12px; }
+.manager-page .home-search input::placeholder { color: var(--studio-muted); }
+.manager-page .home-projects { width: min(calc(100% - 48px), 1440px); padding-bottom: 32px; }
+.manager-page .home-projects-heading { min-height: 38px; padding-bottom: 12px; gap: 8px; }
+.manager-page .home-projects-label h2 { border: 0; padding: 0; font-size: 14px; font-weight: 550; }
+.manager-page .home-projects-label > span { font-size: 11px; }
+.manager-page .home-projects-actions { gap: 6px; }
+.manager-page .home-projects-actions .workspace-page-button { min-height: 32px; padding: 0 11px; font-size: 12px; }
+.manager-page .home-projects-actions .home-new-project { margin-right: 10px; padding: 0 14px; font-weight: 550; }
+.manager-page .home-projects-actions .workspace-page-button:not(.home-new-project, .home-resume) { background: transparent; }
+.manager-page .home-projects-actions .workspace-page-button:not(.home-new-project, .home-resume):hover { background: #435365; }
+.manager-page .workspace-page-button { min-height: 28px; padding: 0 9px; gap: 5px; border-color: var(--studio-line); border-radius: 2px; background: var(--studio-raised); color: var(--studio-text); font-size: 11px; font-weight: 450; }
+.manager-page .workspace-page-button:hover { background: #435365; border-color: #87a3bf; }
+.manager-page :is(.home-new-project, .labs-create.workspace-page-button, .labs-primary.workspace-page-button) { color: #f2f6fb; background: #4b6d8d; border-color: #7199bb; }
+.manager-page :is(.home-new-project, .labs-create.workspace-page-button, .labs-primary.workspace-page-button):hover { color: #fff; background: #5a7d9f; border-color: #a3c8e9; }
+.manager-page .home-resume { border-color: #7199bb; color: #cfe3f5; }
+.manager-page .home-project-grid { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 18px; }
+.manager-page .project-card { border-color: var(--studio-line); border-radius: 3px; background: var(--studio-panel); }
+.manager-page .project-card:hover { border-color: #8daeca; }
+.manager-page .project-card.is-current { border-color: #82a6c6; }
+.manager-page .project-card-drawing { height: 220px; padding: 18px; border-color: var(--studio-line); background: #353a40; }
+.manager-page .project-card-delete { top: 8px; left: 8px; width: 28px; height: 28px; color: var(--studio-muted); background: var(--studio-panel); border-color: var(--studio-line); border-radius: 2px; }
+.manager-page .project-card-delete:hover { background: #683e44; border-color: #c58e99; color: #ffdce2; }
+.manager-page :is(.project-card-starter, .project-card-current) { color: #c6d9eb; background: #35495c; border-color: #678199; border-radius: 2px; font-size: 11px; }
+.manager-page .project-card-caption { padding: 13px 15px; gap: 6px 10px; }
+.manager-page .project-card-caption strong { font-size: 14px; font-weight: 500; }
+.manager-page .project-card-caption > span { font-size: 11px; }
+.manager-page .home-empty { grid-column: 1 / -1; min-height: 240px; margin: 0; padding: 32px; border-radius: 2px; background: var(--studio-panel); }
+.manager-page .home-empty h3 { font-size: 17px; }
+.manager-page .home-empty p { font-size: 13px; margin-bottom: 18px; }
+.manager-page .home-storage-note { margin-top: 14px; color: var(--studio-muted); font-size: 11px; }
+.manager-page :is(.workspace-page-error, .labs-error, .workspace-storage-notice) { padding: 8px 11px; margin: 10px 0; background: #4d3f35; color: #ecd1b8; border-color: #93795d; font-size: 11px; }
+.manager-page :is(.workspace-page-error button, .labs-error button) { color: #f1dece; background: #5a4a3d; border-color: #9e856f; }
+.manager-page .lab-navigation { margin-left: 6px; gap: 5px; }
+.manager-page .lab-layout { background: var(--studio-bg); }
+.manager-page .labs-content { width: min(calc(100% - 40px), 1440px); padding: 19px 0 16px; }
+.manager-page .labs-heading { margin: 0 0 15px; gap: 20px; }
+.manager-page .lab-eyebrow { color: var(--studio-muted); font-size: 9px; letter-spacing: .08em; }
+.manager-page .labs-heading h1 { margin: 3px 0 5px; font-size: 20px; font-weight: 550; }
+.manager-page .labs-heading p { font-size: 11px; }
+.manager-page .labs-phase { font-size: 10px; gap: 6px; }
+.manager-page .labs-phase svg { width: 15px; height: 15px; }
+.labs-overview-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(340px, 1fr); align-items: start; gap: 14px; }
+.manager-page .labs-grid { grid-template-columns: 1fr; gap: 8px; }
+.manager-page .labs-choice { min-height: 133px; gap: 16px; padding: 14px 35px 14px 16px; border-color: var(--studio-line); border-radius: 2px; background: var(--studio-panel); }
+.manager-page .labs-choice:hover { border-color: #8ca9c2; }
+.manager-page .labs-choice.is-selected { background: #344658; border-color: #89adcf; box-shadow: inset 3px 0 #89adcf; }
+.manager-page .labs-choice-mark { flex: 0 0 62px; width: 62px; height: 62px; color: #b1c9df; }
+.manager-page .labs-choice-copy { gap: 7px; }
+.manager-page .labs-choice-copy > strong { font-size: 15px; font-weight: 550; }
+.manager-page .labs-choice-description { font-size: 11px; line-height: 1.7; }
+.manager-page .labs-choice-tags { margin-top: 1px; gap: 5px 8px; font-size: 9px; }
+.manager-page .labs-choice-tags > span + span { padding-left: 8px; }
+.manager-page .labs-choice input { top: 13px; right: 12px; width: 15px; height: 15px; }
+.manager-page .labs-choice-check { display: none; }
+.manager-page .labs-choice.is-merged { background: var(--studio-panel); border-style: solid; }
+.manager-page .labs-choice.is-merged .labs-choice-mark { color: var(--studio-muted); }
+.manager-page .labs-choice.is-merged .labs-choice-copy > strong { color: var(--studio-text); font-size: 13px; }
+.manager-page .labs-choice.is-merged .labs-choice-copy > strong em { border-color: #5d778f; background: #34495b; color: #bfd8ed; font-size: 9px; padding: 1px 5px; border-radius: 2px; }
+.manager-page .labs-choice.is-merged .labs-choice-description { font-size: 11px; }
+.manager-page .labs-start { display: flex; flex-direction: column; margin: 0; padding: 14px 16px; gap: 13px; border-color: var(--studio-line); border-radius: 2px; background: var(--studio-panel); }
+.manager-page .labs-selection { border: 0; border-bottom: 1px solid var(--studio-line); padding: 0 0 11px; gap: 10px; }
+.manager-page .labs-selection > svg { display: block; width: 23px; height: 23px; color: #a5bfd7; }
+.manager-page .labs-selection h2 { font-size: 13px; font-weight: 550; }
+.manager-page .labs-selection p { margin-top: 5px; font-size: 10px; }
+.manager-page .labs-start-controls h3 { font-size: 11px; margin: 0 0 7px; }
+.manager-page .labs-source-line { gap: 7px; }
+.manager-page .labs-source-name { padding: 7px 9px; gap: 7px; border-color: var(--studio-line); border-radius: 2px; background: var(--studio-field); }
+.manager-page .labs-source-name strong { font-size: 11px; }
+.manager-page .labs-source-name small { font-size: 9px; }
+.manager-page .labs-source-name svg { width: 16px; height: 16px; color: #aac3db; }
+.manager-page .labs-start-actions { margin-top: 9px; gap: 7px; }
+.manager-page .labs-start .workspace-page-button { min-height: 29px; min-width: 0; padding: 0 9px; font-size: 11px; }
+.manager-page .labs-start-actions .workspace-page-button { flex: 1; }
+.manager-page .labs-start-controls .labs-entry-reason { font-size: 10px; margin-top: 9px; }
+.manager-page :is(.labs-start-controls .labs-source-warning, .labs-source-warning) { color: #e2bc86; font-size: 10px; }
+.manager-page .labs-recent .labs-section-heading { margin-top: 18px; padding-bottom: 8px; gap: 9px; }
+.manager-page .labs-recent .labs-section-heading h2 { font-size: 12px; font-weight: 550; }
+.manager-page .labs-recent-empty { flex-direction: row; justify-content: flex-start; text-align: left; padding: 20px 14px; gap: 10px; color: var(--studio-muted); background: var(--studio-panel); border-bottom: 1px solid var(--studio-line); }
+.manager-page .labs-recent-empty > svg { width: 24px; height: 24px; }
+.manager-page .labs-recent-empty strong { font-size: 11px; color: var(--studio-text); }
+.manager-page .labs-recent-empty p { font-size: 10px; margin-top: 4px; }
+.manager-page .labs-recent-row { padding: 10px 9px; gap: 10px; }
+.manager-page .labs-recent-row:nth-child(2n) { background: var(--studio-panel); }
+.manager-page .labs-recent-row strong { font-size: 11px; font-weight: 500; }
+.manager-page .labs-recent-row p { margin: 3px 0; font-size: 10px; }
+.manager-page .labs-recent-row small { font-size: 9px; }
+.manager-page .labs-footer { margin-top: 14px; padding-top: 10px; border-color: var(--studio-line); color: var(--studio-muted); font-size: 9px; }
+.manager-page .labs-status { padding: 2px 5px; color: var(--studio-muted); border-color: var(--studio-line); background: var(--studio-raised); }
+.manager-page.has-native-lab .lab-topbar { min-height: 42px; padding: 4px 10px; gap: 10px; }
+.manager-page .labs-workspace-bar { min-height: 34px; padding: 5px 10px; gap: 8px; background: var(--studio-panel); }
+.manager-page .labs-header-slot .labs-workspace-bar { padding: 0; background: transparent; }
+.manager-page .labs-document-menu > summary { padding: 3px 7px; border: 1px solid var(--studio-line); border-radius: 2px; background: var(--studio-panel); }
+.manager-page .labs-document-menu > summary:hover { background: #3b4a58; }
+.manager-page .labs-document-menu > summary strong { font-size: 11px; color: var(--studio-text); }
+.manager-page .labs-document-menu .labs-save-state { color: #a7c2b4; font-size: 9px; }
+.manager-page .labs-document-popover { padding: 11px; border-color: #718396; background: var(--studio-panel); color: var(--studio-text); box-shadow: 0 7px 20px #0005; }
+.manager-page .labs-document-popover p { font-size: 11px; color: var(--studio-muted); }
+.manager-page .labs-workspace-actions { gap: 5px; }
+.manager-page .labs-source-alert { margin: 0; padding: 6px 12px; background: #4d4232; border-color: #8e7653; color: #e9d0a8; font-size: 11px; }
+/* Modules begin at their own baseline. Version-specific studio adapters opt
+   into supported modules explicitly instead of leaking host variables. */
+.manager-page .labs-module-root {
+  --ink: #111111; --muted: #696969; --hairline: #c7c7c7; --hairline-dark: #8c8c8c;
+  --surface: #ffffff; --pink: #ed225d; --pink-soft: #fff0f5;
+  --create: #2f7a4f; --create-soft: #eff8f2; --create-border: #a9cfb5; --focus: #1464ff;
+  color: #111111; background: #fff; color-scheme: light;
+}
+@media (max-width: 1000px) {
+  .manager-page .workspace-page-brand em { display: none; }
+  .labs-overview-grid { grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr); }
+  .manager-page .labs-choice-mark { flex-basis: 42px; width: 42px; height: 42px; }
+  .manager-page .labs-source-line { flex-wrap: wrap; }
+  .manager-page .labs-source-name { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .manager-page :is(.home-topbar, .lab-topbar) { padding: 6px 10px; gap: 9px; flex-wrap: wrap; }
+  .manager-page .home-introduction { width: calc(100% - 24px); padding-top: 14px; gap: 12px; }
+  .manager-page .home-title-line h1 { font-size: 17px; }
+  .manager-page .home-search { width: 48%; }
+  .manager-page :is(.home-projects, .labs-content) { width: calc(100% - 24px); }
+  .manager-page .home-projects-heading { align-items: center; }
+  .manager-page .home-project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .manager-page .project-card-drawing { height: 170px; padding: 12px; }
+  .labs-overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .manager-page .labs-heading { flex-direction: row; align-items: center; gap: 12px; }
+  .manager-page .labs-phase { max-width: 43%; font-size: 9px; }
+  .manager-page .labs-choice { min-height: 112px; }
+  .manager-page .labs-source-name { flex-basis: auto; }
+}
+@media (max-width: 440px) {
+  .manager-page .home-topbar-actions { width: 100%; justify-content: flex-end; }
+  .manager-page .home-introduction { flex-wrap: wrap; }
+  .manager-page .home-search { width: 100%; }
+  .manager-page .home-project-grid { grid-template-columns: minmax(0, 1fr); }
+  .manager-page .project-card-drawing { height: 180px; }
+}
+
+/* Keyboard and disabled states are part of the page theme, including menus. */
+.manager-page :is(.language-selector select, .technical-support-button):focus-visible { outline-color: #a2c7f3; }
+.manager-page .workspace-page-tools-menu { border-radius: 2px; }
+.manager-page .home-search > button { color: var(--studio-muted); border-radius: 2px; }
+.manager-page .home-search > button:hover { color: #edf6ff; background: #40566d; }
+.manager-page .workspace-page-button:disabled { color: var(--studio-muted); background: var(--studio-panel); border-color: var(--studio-line); opacity: 1; box-shadow: none; }
+.manager-page :is(.workspace-page-error button, .labs-error button, .labs-status) { border-radius: 2px; }
+
+/* Preset rc.11 supplies studio colors through its presentation API. The host
+   adapts named UI surfaces and shares the same neutral canvas surroundings. */
+.manager-page .labs-module-root[data-lab-module="preset"],
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-app {
+  --ink: var(--studio-text); --muted: var(--studio-muted); --hairline: var(--studio-line); --hairline-dark: var(--studio-line-strong);
+  --surface: var(--studio-panel); --panel: var(--studio-raised); --panel-line: var(--studio-line);
+  --pink: #4b6d8d; --pink-soft: #40566d; --pink-border: #829fbb; --pink-deep: #f2c0c4;
+  --orange: #e6bd86; --orange-soft: #494132; --orange-deep: #eed3a2;
+  --blue: #9fc4e7; --blue-soft: #344554;
+  --create: #b6ddc7; --create-soft: #30453a; --create-border: #729782; --focus: #a2c7f3;
+  color: var(--ink); background: var(--studio-bg); color-scheme: dark;
+}
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-app { font-size: 12px; }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-library, .ps-inspector, .ps-library-dialog, .ps-machine-bar, .ps-instrument-column, .ps-instrument, .ps-operation-list, .ps-dialog, .ps-pending-dialog) { color: var(--studio-text); background: var(--studio-panel); border-color: var(--studio-line); border-radius: 2px; }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-diagnostics, .ps-parameter-preview, .ps-transfer-footer, .ps-minis) { background: var(--studio-panel); border-color: var(--studio-line); }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-canvas-column { background: var(--studio-bg); }
+/* Canvas pixels are themed by the module renderer; these are its UI surfaces. */
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-viewport { background: var(--studio-bg); }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-mini canvas, .ps-card-thumb svg, .ps-parameter-canvas-wrap, .ps-repair-preview-wrap, .ps-comparison-visual, .ps-comparison-side) { background: var(--studio-bg); color-scheme: dark; }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-viewport-help, .ps-viewport-metrics) { padding: 2px 5px; color: var(--studio-muted); background: var(--studio-panel); }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-primary:disabled { --pink: var(--studio-raised); }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-brand-title em, .ps-brand-text small, .ps-instrument-title button) { color: var(--studio-muted); }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-app, .ps-dialog-backdrop) button { padding: 5px 8px; color: var(--studio-text); background: var(--studio-raised); border-color: var(--studio-line); border-radius: 2px; }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-app, .ps-dialog-backdrop) button:hover:not(:disabled) { color: #edf6ff; background: #40566d; border-color: #829fbb; }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-app, .ps-dialog-backdrop) button:disabled { color: var(--studio-muted); background: var(--studio-panel); border-color: var(--studio-line); opacity: 1; }
+/* The pinned vendor hard-codes this one hover with !important. */
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-primary:hover:not(:disabled) { background: #5b7e9f !important; }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-app, .ps-dialog-backdrop) :is(input, select) { color: var(--studio-text); background: var(--studio-field); border-color: var(--studio-line-strong); border-radius: 2px; padding: 5px 7px; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-app input[type="range"] { padding: 0; background: transparent; accent-color: #9fc4e7; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-app input[type="checkbox"] { accent-color: #9fc4e7; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-segmented { background: var(--studio-field); border-color: var(--studio-line); border-radius: 2px; }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-segmented button.is-active, .ps-filters button.is-active, .ps-preset-card.is-active, .ps-transfer-formats button.is-active, .ps-tier-list button.is-selected, .ps-app .ps-comparison-card.is-selected) { color: #edf6ff; background: #40566d; border-color: #829fbb; box-shadow: inset 2px 0 #9fc4e7; }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-group, .ps-instrument-field, .ps-radial-control, .ps-repair-preview-wrap, .ps-transfer-dropzone, .ps-app .ps-comparison-card, .ps-preview-error) { border-radius: 2px; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-app .ps-preset-card { padding: 0; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-section-head { padding: 10px 12px 8px; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-instrument { padding: 12px; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-machine-bar { padding: 8px 12px; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-operations-menu summary { background: var(--studio-raised); border-color: var(--studio-line); border-radius: 2px; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-instrument-number { background: var(--studio-field); border-color: var(--studio-line-strong); border-radius: 2px; box-shadow: none; }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-instrument-field label span, .ps-uniform-control > [role="slider"], .ps-instrument-gear svg, .ps-sources b) { color: #9fc4e7; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-source-notes { color: #b6ddc7; background: #30453a; border-color: #729782; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-source-notes:has(.is-warning) { color: #eed3a2; background: #494132; border-color: #aa926b; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-source-notes p.is-warning { color: #eed3a2; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-preview-error { color: #f2c0c4; background: #51393f; border-color: #b18089; }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-dialog, .ps-pending-dialog) { padding: 16px; box-shadow: 0 16px 48px #0006; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-transfer-dialog { padding: 0; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-transfer-dropzone { color: var(--studio-muted); background: var(--studio-field); }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-toast { padding: 8px 12px; font-size: 11px; border: 1px solid #61778c; border-radius: 2px; background: #324454; }
+.manager-page .labs-module-root[data-lab-module="preset"] :is(.ps-library-dialog, .ps-pending-dialog)::backdrop { background: #14191dcc; }
+
+/* SVG instruments use the same accents as the module's studio canvas palette. */
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-radial-control path { stroke: #819fb9; fill: #819fb9; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-radial-control .ps-radial-active { stroke: #9fc4e7; fill: none; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-radial-control circle { fill: #9fc4e7; stroke: #c8e0f4; stroke-width: 1; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-radial-control.is-active circle { fill: #e6bd86; stroke: #f2d6ae; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-uniform-control > [role="slider"] { color: #9fc4e7; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-uniform-control > [role="slider"]:active { color: #e6bd86; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-instrument-rotation { border-color: var(--studio-line); color: var(--studio-text); }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-instrument :is(.ps-profile-control, .ps-index-control) { background: var(--studio-field); border: 1px solid var(--studio-line); border-radius: 2px; color-scheme: dark; }
+.manager-page .labs-module-root[data-lab-module="preset"] .ps-canvas-heading h2 { color: var(--studio-text); }

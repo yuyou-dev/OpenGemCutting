@@ -131,7 +131,7 @@ export async function startHost({ root, timeoutMs = 20000 } = {}) {
       const pathname = decodeURIComponent(new URL(req.url, origin).pathname);
       const filename = path.resolve(
         clientRoot,
-        `.${pathname === '/' ? '/index.html' : pathname}`,
+        `.${pathname.endsWith('/') ? `${pathname}index.html` : pathname}`,
       );
       if (!filename.startsWith(`${clientRoot}${path.sep}`)) {
         res.writeHead(403);

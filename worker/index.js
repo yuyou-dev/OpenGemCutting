@@ -8,7 +8,7 @@ export default {
     }
 
     const indexUrl = new URL(request.url);
-    indexUrl.pathname = "/index.html";
+    indexUrl.pathname = /^\/cuts\/?$/.test(indexUrl.pathname) ? "/cuts/index.html" : "/index.html";
     indexUrl.search = "";
     return env.ASSETS.fetch(new Request(indexUrl, request));
   },
