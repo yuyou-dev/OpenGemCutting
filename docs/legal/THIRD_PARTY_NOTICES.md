@@ -17,9 +17,17 @@ Test samples in `src/domain/formats/fixtures/`: `smallest-square.asc` is Smalles
 
 ## Built-in faceting presets
 
-`public/presets/` contains normalized parameter records and generated technical previews derived from 252 designs indexed by [FacetDiagrams.org](https://facetdiagrams.org/). Every catalog entry preserves the credited designer, source page, source download URL, source SHA-256 and the archive-supplied `Open` declaration and duplicate-source associations so users can review its provenance.
+`public/presets/` contains normalized parameter records and generated technical previews derived from 239 designs indexed by [FacetDiagrams.org](https://facetdiagrams.org/). Every catalog entry preserves the credited designer, source page, source download URL, source SHA-256 and the archive-supplied `Open` declaration and duplicate-source associations so users can review its provenance.
 
-The catalog covers 27 source-defined outline categories. Inclusion requires exact 96-index compatibility, valid final geometry, JSON round-trip stability and unique final cutting planes; these checks do not imply a guarantee of cutting results or aesthetic quality. The archive’s Open-design declaration is recorded as source provenance, not replaced with an independent licensing claim.
+The catalog covers 27 source-defined outline categories. Inclusion requires exact 96-index compatibility, valid final geometry, JSON round-trip stability and unique final cutting planes; drawings whose text reserves rights are excluded; these checks do not imply a guarantee of cutting results or aesthetic quality. The archive’s Open-design declaration is recorded as source provenance, not replaced with an independent licensing claim.
+
+## Cut gallery
+
+`public/cuts/` holds 594 further normalized drawings indexed by FacetDiagrams.org, with generated line views and simulated covers. Each is included only because its own text assigns, releases or dedicates it to the public domain; that sentence, the credited designer and the source page stay with every entry and are shown on its page. Contact details in source notes are omitted. The gallery's suggested proportions are computed by this project and are not the designers' work.
+
+`public/optics/studio.webp` is derived from a softbox panorama by Mobicat, MIT licensed; see [LICENSE-Mobicat.txt](../../public/optics/LICENSE-Mobicat.txt). The navigation helper under `vendor/cut-gallery/vendor/pattern-lab/` ships with its own MIT `LICENSE`.
+
+## Scope of the project license
 
 The project license applies only within its stated scope. Earlier MIT grants and all separate licenses remain effective; the restricted license does not override authorship, attribution or rights in a named third-party design. See [licensing scope](LICENSING.md) and the [legacy MIT notice](LEGACY_MIT_LICENSE.txt). Personal contact details present in source-file notes are intentionally omitted from the bundled normalized records.
 

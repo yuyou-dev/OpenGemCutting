@@ -1,0 +1,159 @@
+/* Inlined here instead of imported in cuts.jsx: a stylesheet shared by both pages
+   becomes its own bundle and changes the cascade order of the workbench. */
+@import "../styles.css";
+@import "./workspace-pages.css";
+@import "./manager-pages.css";
+@import "./manager-surfaces.css";
+
+/* Warm studio paper, scoped to the gallery: the clips are lit on the same grey,
+   so finished stones sit on the page. The workbench keeps its dark chrome. */
+body.studio-app:has(.cut-gallery) { background: #ece8e2; }
+.cut-gallery.manager-page {
+  --studio-bg: #ece8e2;
+  --studio-panel: #f7f5f1;
+  --studio-raised: #f7f5f1;
+  --studio-field: #fffdfa;
+  --studio-line: #d3ccc2;
+  --studio-line-strong: #a79e92;
+  --studio-text: #2b2723;
+  --studio-muted: #6b635a;
+  --studio-accent: #7a4a2b;
+  --studio-selected: #3b342d;
+  --studio-action: #3b342d;
+  --focus: #9a5a2e;
+  color-scheme: light;
+  font-size: 13px;
+}
+.cut-gallery.manager-page .home-topbar { min-height: 52px; padding: 8px 24px; border-bottom-color: var(--studio-line); }
+.cut-gallery.manager-page .home-product-identity > img { border-color: var(--studio-line); background: #fffdfa; }
+.cut-gallery a { color: var(--studio-accent); }
+.cut-gallery .workspace-page-button { min-height: 34px; padding: 0 13px; color: var(--studio-text); border-color: var(--studio-line); border-radius: 4px; background: var(--studio-field); font-size: 12px; text-decoration: none; }
+.cut-gallery .workspace-page-button:hover { border-color: var(--studio-line-strong); background: #fff; }
+.cut-gallery a:focus-visible, .cut-live-canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Focused only to announce the opened cut; it is not a control. */
+.cut-detail-heading h1:focus { outline: none; }
+.cut-browser, .cut-detail { width: min(calc(100% - 64px), 1520px); margin: 0 auto; padding: 36px 0 56px; }
+.cut-workbench-link { margin-left: auto; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cut-browser[hidden] { display: none; }
+.cut-gallery-state { display: grid; justify-items: center; gap: 12px; padding: 72px 20px; color: var(--studio-muted); font-size: 13px; text-align: center; }
+.cut-gallery-state p { margin: 0; }
+
+.cut-browser-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; }
+.cut-browser-heading h1, .cut-detail-heading h1 { margin: 0; font-size: 28px; font-weight: 500; line-height: 1.25; }
+.cut-browser-heading p, .cut-detail-heading p { margin: 8px 0 0; color: var(--studio-muted); font-size: 13px; line-height: 1.6; }
+.cut-gallery.manager-page .home-search { min-height: 40px; padding: 0 12px; border-radius: 4px; }
+.cut-gallery.manager-page .home-search input { font-size: 13px; }
+.cut-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+.cut-filter { display: grid; gap: 6px; min-width: 0; color: var(--studio-muted); font-size: 12px; }
+.cut-filter select { width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--studio-line); border-radius: 4px; color: var(--studio-text); background: var(--studio-field); font-size: 13px; text-overflow: ellipsis; }
+.cut-filter select:focus-visible { outline: 2px solid var(--focus); }
+.cut-results { min-height: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 22px 0 16px; color: var(--studio-muted); font-size: 13px; }
+.cut-results strong { color: var(--studio-text); font-family: var(--mono); }
+.cut-view-switch { display: flex; border: 1px solid var(--studio-line); border-radius: 4px; overflow: hidden; background: var(--studio-field); }
+.cut-results .cut-view-switch { margin-left: auto; }
+.cut-view-switch button { min-height: 32px; padding: 0 14px; color: var(--studio-muted); background: transparent; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.cut-view-switch button:hover:not(:disabled) { color: var(--studio-text); }
+.cut-view-switch button[aria-pressed="true"] { color: #fffdfa; background: var(--studio-selected); }
+.cut-view-switch button[aria-pressed="true"]:hover:not(:disabled) { color: #fffdfa; }
+.cut-view-switch button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.cut-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card, 240px), 1fr)); gap: 28px 20px; }
+.cut-card { display: grid; min-width: 0; text-decoration: none; }
+.cut-grid[data-view="compare"] { --card: 360px; }
+.cut-card-pictures { display: grid; margin-bottom: 11px; overflow: hidden; border-radius: 4px; }
+.cut-card-pictures.is-compared { grid-template-columns: 1fr 1fr; }
+.cut-card-picture { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: #fbf9f5; }
+.cut-card-picture.is-finished { background: #c9c3bb; }
+.cut-card-picture :is(img, video) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+/* The drawings carry their own white sheet; it takes the paper colour behind it. */
+.cut-gallery :is(.cut-card-picture:not(.is-finished) img, .cut-line-drawing, .cut-detail-views img) { mix-blend-mode: multiply; }
+.cut-card:hover .cut-card-pictures { box-shadow: 0 0 0 1px var(--studio-line-strong); }
+.cut-card :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cut-card strong { color: var(--studio-text); font-size: 14px; font-weight: 500; }
+.cut-card small { margin-top: 5px; color: var(--studio-muted); font-size: 12px; }
+.cut-pagination { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 36px; color: var(--studio-muted); font: 13px var(--mono); }
+
+.cut-detail { padding-top: 22px; }
+.cut-detail-navigation { display: flex; gap: 8px; }
+.cut-detail-navigation > span { flex: 1; }
+.cut-detail-hero { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(340px, 1fr); align-items: start; gap: 36px; margin-top: 18px; }
+.cut-detail-visuals { position: sticky; top: 18px; display: grid; gap: 18px; min-width: 0; }
+.cut-stage { margin: 0; }
+.cut-stage-pictures { display: grid; justify-content: center; gap: 12px; }
+.cut-stage[data-layout="compare"] .cut-stage-pictures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cut-stage-picture { position: relative; width: 100%; aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 4px; background: #c9c3bb; }
+.cut-stage-picture > :is(img, video, canvas) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.cut-stage:not([data-layout="compare"]) .cut-stage-pictures { grid-template-columns: minmax(0, max(360px, calc(100dvh - 330px))); }
+.cut-stage-picture.is-wire { background: #fbf9f5; }
+/* Laid over the stone, the lines leave dragging to the picture below. */
+.cut-stage-picture:not(.is-wire) > .cut-wire-canvas { pointer-events: none; }
+.is-wire > .cut-wire-canvas { touch-action: pan-y; }
+.cut-live-canvas { cursor: grab; touch-action: pan-y; }
+.cut-live-canvas:active { cursor: grabbing; }
+.cut-live-canvas[data-ready="false"] { visibility: hidden; }
+.cut-stage-status { position: absolute; inset: auto 0 18px; color: #3f3932; font-size: 12px; text-align: center; }
+.cut-stage figcaption { min-height: 34px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; color: var(--studio-muted); font-size: 12px; }
+.cut-detail-heading h1 { overflow-wrap: anywhere; }
+.cut-detail-summary { display: grid; gap: 24px; }
+.cut-detail-specs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; margin: 0; padding: 18px 0; border: solid var(--studio-line); border-width: 1px 0; }
+.cut-detail-specs dt { color: var(--studio-muted); font-size: 12px; }
+.cut-detail-specs dd { margin: 5px 0 0; font: 500 16px var(--mono); }
+.cut-detail :is(.cut-material, .cut-proportions, .cut-detail-source) h2 { margin: 0; font-size: 14px; font-weight: 550; }
+.cut-material { display: flex; gap: 12px; }
+.cut-material > i { flex: 0 0 26px; height: 26px; border: 1px solid var(--studio-line-strong); border-radius: 50%; }
+.cut-material p { margin: 4px 0 0; color: var(--studio-muted); font-size: 12px; line-height: 1.6; }
+.cut-gallery q { display: block; margin-top: 4px; color: var(--studio-muted); font-size: 12px; line-height: 1.6; }
+.cut-proportions > header { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cut-proportions table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13px; }
+.cut-proportions :is(th, td) { padding: 7px 0; border-bottom: 1px solid var(--studio-line); font-weight: 400; text-align: right; }
+.cut-proportions th { color: var(--studio-muted); font-size: 12px; }
+.cut-proportions th[scope="row"] { text-align: left; }
+.cut-proportions td { width: 27%; color: var(--studio-muted); font-family: var(--mono); }
+.cut-proportions td[data-current="true"] { color: var(--studio-text); font-weight: 500; }
+.cut-proportions > p { margin: 10px 0 0; color: var(--studio-muted); font-size: 12px; line-height: 1.7; }
+.cut-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cut-detail-actions > span { color: var(--studio-text); font-size: 12px; }
+.cut-detail-actions > span:empty { display: none; }
+.cut-gallery .cut-open { min-height: 40px; padding: 0 18px; color: #fffdfa; background: var(--studio-action); border-color: var(--studio-action); font-size: 13px; }
+.cut-gallery .cut-open:hover { color: #fffdfa; background: #564c42; border-color: #564c42; }
+.cut-detail-body { display: grid; gap: 28px; margin-top: 44px; }
+.cut-detail-views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.cut-detail-views figure { margin: 0; overflow: hidden; border-radius: 4px; background: #fbf9f5; }
+.cut-detail-views img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+.cut-detail-views figcaption { padding: 0 12px 10px; color: #5c6166; font-size: 12px; }
+.cut-detail-source { max-width: 760px; font-size: 13px; line-height: 1.7; }
+.cut-detail-source h2:not(:first-child) { margin-top: 18px; }
+.cut-detail-source p { margin: 4px 0 0; color: var(--studio-muted); overflow-wrap: anywhere; }
+.cut-detail-source .cut-detail-note { margin-top: 18px; }
+
+@media (max-width: 1000px) {
+  .cut-detail-hero { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  /* One column reads name, stone, actions, drawings, then the readings. */
+  .cut-detail-hero > :is(.cut-detail-visuals, .cut-detail-summary) { display: contents; }
+  .cut-detail-summary > * { order: 4; }
+  .cut-detail-summary > .cut-detail-heading { order: 0; }
+  .cut-detail-hero .cut-stage { order: 1; }
+  .cut-detail-summary > .cut-detail-actions { order: 2; }
+  .cut-detail-hero .cut-detail-views { order: 3; }
+  .cut-stage:not([data-layout="compare"]) .cut-stage-pictures { grid-template-columns: minmax(0, 620px); }
+}
+@media (max-width: 760px) {
+  .cut-gallery.manager-page .home-topbar { padding: 8px 14px; }
+  .cut-browser, .cut-detail { width: calc(100% - 28px); padding-top: 20px; }
+  .cut-browser-heading { flex-direction: column; align-items: stretch; gap: 14px; }
+  .cut-browser-heading h1, .cut-detail-heading h1 { font-size: 23px; }
+  .cut-gallery.manager-page .cut-browser-heading .home-search { width: 100%; }
+  /* 16px text stops phones from zooming in on focus. */
+  .cut-gallery.manager-page .home-search input, .cut-filter select { font-size: 16px; }
+  .cut-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cut-filter:last-child { grid-column: 1 / -1; }
+  .cut-filter select, .cut-view-switch button, .cut-gallery .workspace-page-button { min-height: 40px; }
+  .cut-view-switch button { flex: 1 1 auto; padding: 0 9px; }
+  .cut-card strong { display: -webkit-box; min-height: 2.8em; line-height: 1.4; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .cut-card small { white-space: normal; }
+  .cut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+  .cut-grid[data-view="compare"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+  .cut-detail-views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cut-detail-actions > :is(a, button) { flex: 1; }
+}

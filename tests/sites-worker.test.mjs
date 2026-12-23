@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
-import { access, readFile } from "node:fs/promises";
+import { access, readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import worker from "../worker/index.js";
+
+test("built pages contact no outside host for p5 translations", async () => {
+  const assets = new URL("../dist/client/assets/", import.meta.url);
+  const scripts = (await readdir(assets)).filter((file) => file.endsWith(".js"));
+  assert.ok(scripts.length);
+  for (const file of scripts) assert.doesNotMatch(await readFile(new URL(file, assets), "utf8"), /cdn\.jsdelivr\.net/, file);
+});
 
 test("serves existing static assets without a fallback", async () => {
   const calls = [];
@@ -58,6 +65,20 @@ test("does not turn missing API or write requests into the app shell", async () 
 
     assert.equal(response.status, 404);
     assert.equal(calls, 1);
+  }
+});
+
+test("serves the cut gallery with its own library", async () => {
+  const requested = [];
+  const env = { ASSETS: { fetch: async (request) => { requested.push(new URL(request.url).pathname); return requested.length % 2 ? new Response("", { status: 404 }) : new Response("page"); } } };
+  for (const path of ["/cuts/", "/cuts"]) await worker.fetch(new Request(`https://example.test${path}?shape=heart`, { headers: { accept: "text/html" } }), env);
+  assert.deepEqual(requested, ["/cuts/", "/cuts/index.html", "/cuts", "/cuts/index.html"]);
+  const page = await readFile(new URL("../dist/client/cuts/index.html", import.meta.url), "utf8");
+  assert.match(page, /data-library="\/cuts\/"/);
+  await access(new URL("../dist/client/optics/studio.webp", import.meta.url));
+  const { presets } = JSON.parse(await readFile(new URL("../dist/client/cuts/presets/catalog.json", import.meta.url), "utf8"));
+  for (const { id } of presets) {
+    for (const file of [`presets/documents/${id}.json`, `presets/previews/${id}-top.svg`, `covers/${id}.webp`]) await access(new URL(`../dist/client/cuts/${file}`, import.meta.url));
   }
 });
 

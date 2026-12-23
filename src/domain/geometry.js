@@ -186,9 +186,12 @@ function simplifyPolygon(inputPoints, tolerance) {
     const kept = [];
 
     for (let index = 0; index < points.length; index += 1) {
-      const previous = points[(index - 1 + points.length) % points.length];
+      // Judge each point against neighbors that survive this pass. Two nearly
+      // coincident points at one corner would otherwise vouch for each other
+      // and both disappear, leaving an open triangle beside the face.
+      const previous = kept.at(-1) ?? points.at(-1);
       const current = points[index];
-      const next = points[(index + 1) % points.length];
+      const next = points[index + 1] ?? kept[0] ?? points[0];
       const chord = subtract(next, previous);
       const chordLength = length(chord);
 
@@ -279,14 +282,6 @@ function convexHullOnPlane(points, normal, tolerance) {
   const projected = uniquePoints
     .map((point) => ({ point, x: dot(point, u), y: dot(point, v) }))
     .sort((a, b) => a.x - b.x || a.y - b.y);
-  const xCoordinates = projected.map(({ x }) => x);
-  const yCoordinates = projected.map(({ y }) => y);
-  const coordinateSpan = Math.max(
-    Math.max(...xCoordinates) - Math.min(...xCoordinates),
-    Math.max(...yCoordinates) - Math.min(...yCoordinates),
-    tolerance,
-  );
-  const areaTolerance = tolerance * coordinateSpan;
   const turn = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 
   // A small positive turn is only removable when the middle point lies
@@ -294,7 +289,9 @@ function convexHullOnPlane(points, normal, tolerance) {
   const removable = (a, b, c) => {
     const area = turn(a, b, c);
     const between = (b.x - a.x) * (b.x - c.x) + (b.y - a.y) * (b.y - c.y) <= tolerance ** 2;
-    return area <= 0 || (area <= areaTolerance && between);
+    // Compare the distance from the chord, not a section-wide area: on a short
+    // chord the same area is a corner far wider than the tolerance.
+    return area <= 0 || (area <= tolerance * Math.hypot(c.x - a.x, c.y - a.y) && between);
   };
 
   const lower = [];

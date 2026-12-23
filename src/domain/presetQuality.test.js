@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { inspectGemCadAsc } from "./gemcadAsc.js";
 import { createCenteredCube } from "./geometry.js";
+import { summarizeEffectiveFacets } from "./meetJump.js";
 import { inspectPresetPolyhedron, inspectPresetSolid } from "./presetQuality.js";
 
 function cutCube(size = 1) {
@@ -29,6 +30,24 @@ test("accepts the real Astryx ASC solid and counts only final faces", async () =
   assert.equal(result.facetCount, 57);
   assert.equal(result.metrics.eulerCharacteristic, 2);
   assert.ok(result.fingerprint);
+});
+
+test("counts the editor's effective facets and reports faces too small to cut", async () => {
+  const source = await readFile(new URL("./fixtures/astryx-star.asc", import.meta.url), "utf8");
+  const { document } = inspectGemCadAsc(source);
+  const clean = inspectPresetSolid(document);
+  assert.equal(clean.phantomFaceCount, 0);
+  assert.equal(clean.facetCount, summarizeEffectiveFacets(clean.solid).effectiveFacetIds.length);
+
+  const chamfered = (inset) => {
+    const cube = cubeDocument();
+    return inspectPresetSolid({ ...cube, facets: [...cube.facets, {
+      id: "chamfer", patternId: "chamfer", region: "crown",
+      plane: { normal: { x: Math.SQRT1_2, y: Math.SQRT1_2, z: 0 }, offset: Math.SQRT1_2 - inset },
+    }] });
+  };
+  assert.deepEqual([chamfered(1e-2).facetCount, chamfered(1e-2).phantomFaceCount], [7, 0]);
+  assert.equal(chamfered(1e-6).phantomFaceCount, 1);
 });
 
 test("accepts a small positive-volume solid without an arbitrary volume cutoff", () => {

@@ -5,7 +5,8 @@ import { LanguageSelector } from './LanguageSelector.jsx';
 import { APP_VERSION } from "../version.js";
 import { RenderBoundary } from "./RenderBoundary.jsx";
 import { memo, useMemo, useState } from "react";
-import { IconArrowRight, IconArrowsExchange, IconChevronDown, IconChevronUp, IconDots, IconFlask, IconPlus, IconSearch, IconTrash, IconX } from "@tabler/icons-react";
+import { IconArrowRight, IconArrowsExchange, IconChevronDown, IconChevronUp, IconDiamond, IconDots, IconFlask, IconPlus, IconSearch, IconTrash, IconX } from "@tabler/icons-react";
+import { galleryUrl } from "../application/galleryCut.js";
 import { evaluateDocument } from "../domain/documentGeometry.js";
 import { TechnicalSupportButton } from "./TechnicalSupport.jsx";
 import { TechnicalPreview } from "./TechnicalPreview.jsx";
@@ -74,6 +75,7 @@ export function HomePage({ projects, activeProjectId, onOpenProject, onNewProjec
         <div className="home-projects-heading">
           <div className="home-projects-label"><h2 id="home-projects-title">{t("我的项目")}</h2><span>{words.length ? `${matchingProjects.length} / ${projects.length}` : projects.length}</span></div>
           <div className="home-projects-actions">
+            <a className="workspace-page-button" href={galleryUrl(import.meta.env.BASE_URL)}><IconDiamond size={16} stroke={1.6} />{t("琢型图库")}</a>
             <button type="button" className="workspace-page-button" onClick={onOpenFormats}><IconArrowsExchange size={16} stroke={1.6} />{t("格式中心")}</button>
             <button type="button" className="workspace-page-button" onClick={onOpenLab}><IconFlask size={16} stroke={1.6} />{t("实验室")}</button>
             {activeProject && <button type="button" className="workspace-page-button home-resume" onClick={onResume}>{t("继续当前设计")}<IconArrowRight size={15} stroke={1.6} /></button>}

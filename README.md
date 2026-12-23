@@ -22,7 +22,7 @@ A source-available gemstone faceting workbench. Design through conversation, ref
 
 > **v2.1.1 许可迁移 / Licensing transition:** 新原创内容限个人非商业自用，禁止商用与二次分发；包括接单设计及商业生产。旧版 MIT 授权和第三方许可继续有效，公共 GitHub 的站内 fork 权利保留。New original material first released under the new license is for personal non-commercial use only, without redistribution. Earlier MIT grants and third-party licenses remain valid. See [许可范围 / Licensing scope](docs/legal/LICENSING.md).
 
-[![Version](https://img.shields.io/badge/version-2.2.0-ed225d?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.0-ed225d?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Personal%20Noncommercial-222222?style=flat-square)](LICENSE)
 [![Browser](https://img.shields.io/badge/browser-local_first-38755d?style=flat-square)](#start)
 
@@ -48,6 +48,8 @@ A source-available gemstone faceting workbench. Design through conversation, ref
 | 比较方案，继续提出修改 | 多分度（默认 96 齿）、重复、镜像与 Meet | PDF 切割报告便于沟通 |
 | 预览后采用，也能撤销 | 光学仿真观察材质与亮暗 | 格式中心与 GemCAD、Gem Cut Studio 互通 |
 
+**[琢型图库 · Cut gallery →](https://yuyou-dev.github.io/OpenGemCutting/cuts/)** 浏览 594 款公有领域琢型，成品与线框对照，选定后直接在工作台打开。Browse 594 public-domain cuts, each finished stone beside its facet lines, and open any of them in the workbench.
+
 <table>
 <tr>
 <td width="50%"><img src="docs/manual/screenshots/round-optics.jpg" alt="真实光学仿真视图" /></td>
@@ -58,6 +60,12 @@ A source-available gemstone faceting workbench. Design through conversation, ref
 <td><b>理解每一道工序</b><br>逐刀或逐组回放；暂停、观察，再回到编辑。</td>
 </tr>
 </table>
+
+## 2.3.0 · 2026-12-23
+
+新增[琢型图库](https://yuyou-dev.github.io/OpenGemCutting/cuts/)：594 款公有领域琢型，成品与线框对照，选定后在工作台新建为独立项目。修复个别刻面缺角；预设库撤下 13 款带版权声明的图纸，现为 239 款；更新依赖安全补丁。PDF 手册仍适用于 2.2.0。
+
+Adds a [cut gallery](https://yuyou-dev.github.io/OpenGemCutting/cuts/) of 594 public-domain cuts, each finished stone beside its facet lines and ready to open as a new project. Fixes missing facet corners, withdraws 13 presets whose drawings reserve rights (239 remain) and updates dependency security patches. The PDF manuals still describe 2.2.0.
 
 ## 2.2.0 · 2026-10-22
 
@@ -191,7 +199,7 @@ npm run check:mcp      # 加上 MCP 的连接与版本检查
 - **请保留设计文件。** 项目保存在当前浏览器与地址下；更换浏览器、端口或清理浏览器数据不会自动迁移项目。重要设计请导出 JSON。
 - **保留真实原石形状。** 支持闭合 OBJ，保留凹槽、孔和分离组件；导入上限与交换限制见 [文件与设计边界](docs/limits.md)。
 - **仿真帮助比较。** 显示效果不代表实际切磨收益或材料光学等级。实验室的专业界面目前为中文。
-- **当前版本 2.2.0。** 版本记录见 [CHANGELOG](CHANGELOG.md)，欢迎按 [Issues](https://github.com/yuyou-dev/OpenGemCutting/issues) 反馈。
+- **当前版本 2.3.0。** 版本记录见 [CHANGELOG](CHANGELOG.md)，欢迎按 [Issues](https://github.com/yuyou-dev/OpenGemCutting/issues) 反馈。
 - **支持按实测说明。** 本机功能已通过设计师验收；跨平台、浏览器与线上状态见 [支持与验收](docs/validation.md)，不以源码版本推断站点已更新。
 
 ## 一起完善这张工作台
