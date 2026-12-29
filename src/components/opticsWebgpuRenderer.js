@@ -2,6 +2,7 @@ import { Device } from '@vgpu/core';
 import shader from './opticsShader.wgsl?raw';
 import { packOpticsPlaneTexture, packOpticsMeshTextures } from '../domain/opticsGeometry.js';
 import { opticsViewFrame } from './opticsViewFrame.js';
+import { submitOpticsFrame } from './opticsWebgpuFrame.js';
 import { createWebgpuOpticsScheduler } from './opticsWebgpuScheduler.js';
 
 /** Same framing, material units, one-sample quality and 1100px cap as WebGL2.
@@ -48,15 +49,19 @@ export async function createWebgpuOpticsRenderer(canvas, onFailure) {
     if (!context) throw new Error('WebGPU canvas unavailable.');
     // Explicit vec4 uniform layout matches Params in opticsShader.wgsl (11 × 16 bytes).
     gpu.pushErrorScope('validation');
+    const format = navigator.gpu.getPreferredCanvasFormat();
     const module = gpu.createShader(shader);
     pipeline = await gpu.gpu.createRenderPipelineAsync({
       label: 'OpenGemCutting optics', layout: 'auto',
       vertex: { module: module.gpu, entryPoint: 'vs' },
-      fragment: { module: module.gpu, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
+      fragment: { module: module.gpu, entryPoint: 'fs', targets: [{ format }] },
       primitive: { topology: 'triangle-list' },
     });
     uniformBuffer = gpu.createBuffer({ size: 176, usage: ['uniform', 'copy_dst'] });
-    context.configure({ device: gpu.gpu, format: 'rgba8unorm', alphaMode: 'opaque' });
+    context.configure({
+      device: gpu.gpu, format, alphaMode: 'premultiplied',
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
     const initError = await gpu.popErrorScope();
     if (initError) throw initError;
     scheduler = createWebgpuOpticsScheduler({
@@ -97,17 +102,7 @@ export async function createWebgpuOpticsRenderer(canvas, onFailure) {
               entries: [uniformBuffer, ...buffers].map((buffer, binding) => ({ binding, resource: { buffer: buffer.gpu } })),
             });
           }
-          const encoder = gpu.gpu.createCommandEncoder();
-          const pass = encoder.beginRenderPass({ colorAttachments: [{
-            view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store',
-            clearValue: { r: 1, g: 1, b: 1, a: 1 },
-          }] });
-          pass.setPipeline(pipeline);
-          pass.setBindGroup(0, bindGroup);
-          pass.draw(3);
-          pass.end();
-          gpu.gpu.queue.submit([encoder.finish()]);
-          await gpu.queue.flush();
+          await submitOpticsFrame(gpu, context.getCurrentTexture(), pipeline, bindGroup, geometry !== uploadedGeometry);
         } finally {
           // Always drain the validation scope, including a failed upload.
           // Use the native device: the wrapper may have been disposed by a lost event.
